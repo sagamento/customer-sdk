@@ -1,0 +1,2 @@
+# The Python generator, pinned (platform ADR 0089 D10).
+openapi-python-client==0.30.0

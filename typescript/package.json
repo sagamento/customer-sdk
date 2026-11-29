@@ -1,0 +1,37 @@
+{
+  "name": "sagamento",
+  "version": "0.0.0",
+  "description": "The Sagamento API for TypeScript and JavaScript: one client for every resource.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sagamento/platform-sdk.git",
+    "directory": "typescript"
+  },
+  "homepage": "https://developer.sagamento.com/sdk/typescript",
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

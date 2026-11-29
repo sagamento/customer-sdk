@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sagamento"
+version = "0.0.0"
+description = "The Sagamento API for Python: one client for every resource."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["httpx2>=2.16,<3", "attrs>=24", "anyio>=4"]
+
+[project.urls]
+Documentation = "https://developer.sagamento.com/sdk/python"
+Source = "https://github.com/sagamento/platform-sdk"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sagamento"]

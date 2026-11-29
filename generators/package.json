@@ -1,0 +1,11 @@
+{
+  "name": "@sagamento-sdk/generators",
+  "private": true,
+  "description": "The pinned code generators (platform ADR 0089 D10). Their own lockfile: the TypeScript generator needs TypeScript's JavaScript API, which TypeScript 7 doesn't have, so TypeScript 6 is a library here and nothing else.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "typescript": "6.0.3"
+  }
+}
