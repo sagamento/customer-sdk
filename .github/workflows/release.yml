@@ -1,0 +1,120 @@
+# release.yml: one run releases `sagamento` for TypeScript and Python at one
+# version (platform ADR 0089 D3, D4, D7, D9, D12).
+#
+# Starts when a live spec changes (D8: platform-developer-site's trigger
+# dispatches it as the GitHub App sagamento-sdk-release), and when this
+# repository's main changes. Runs one at a time; each run reads every live
+# spec, so the last is always right.
+#
+#   1. Both SDKs from every live spec, tested as in ci.yml.
+#   2. The version, by machine: the spec diff (oasdiff), each language's
+#      public surface (api-extractor, griffe) and the packages' content,
+#      against the last release. Nothing changed: nothing is released.
+#   3. npm, then PyPI, by trusted publishing: no token exists. Each skips a
+#      version it already has, so a failed run can simply run again.
+#   4. The GitHub release v<version> is the record (D3): its specs, its
+#      surfaces and its packages, which the next run compares against.
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write # the GitHub release and its tag
+      id-token: write # AWS, npm and PyPI, by GitHub's sign-in
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the commits since the last release
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            generators/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-release
+          aws-region: us-east-1
+      - run: npm ci
+      - run: npm ci --prefix generators
+      - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
+
+      - name: Both SDKs from every live spec
+        run: scripts/generate.sh
+      - name: Tests
+        run: |
+          (cd pipeline && npx vitest run)
+          (cd typescript && npx tsc -p tsconfig.json && npx vitest run)
+          (cd python && PYTHONPATH=src python -m pytest -q tests)
+
+      - name: What changed since the last release
+        run: scripts/release-inputs.sh
+      - name: The version
+        id: version
+        run: |
+          version="$(node pipeline/src/cli.ts release "$GITHUB_SHA")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$version" ]; then echo "Nothing changed since the last release." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: The packages
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp LICENSE typescript/LICENSE
+          cp LICENSE python/LICENSE
+          (cd typescript && npm version "$VERSION" --no-git-tag-version && npm pack --pack-destination ../build)
+          sed -i "s/^version = \"0.0.0\"$/version = \"$VERSION\"/" python/pyproject.toml
+          grep -q "^version = \"$VERSION\"$" python/pyproject.toml
+          python -m build python --outdir python/dist
+
+      - name: npm
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if npm view "sagamento@$VERSION" version >/dev/null 2>&1; then
+            echo "sagamento@$VERSION is already on npm"
+          else
+            npm publish "build/sagamento-$VERSION.tgz" --access public --provenance
+          fi
+      - name: PyPI
+        if: steps.version.outputs.version != ''
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: python/dist
+          skip-existing: true
+
+      - name: The record
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file build/notes.md \
+            build/release.json build/openapi.json build/specs.json build/surface/typescript.api.md \
+            "build/sagamento-$VERSION.tgz" python/dist/*
+          {
+            echo "Released **sagamento $VERSION** to npm and PyPI."
+            echo
+            cat build/notes.md
+          } >> "$GITHUB_STEP_SUMMARY"

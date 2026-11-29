@@ -1,2 +1,5 @@
-# The Python generator, pinned (platform ADR 0089 D10).
+# The pinned Python tools: the generator (platform ADR 0089 D10), the
+# surface comparison (D12) and the package builder.
 openapi-python-client==0.30.0
+griffe==2.4.1
+build==1.6.1

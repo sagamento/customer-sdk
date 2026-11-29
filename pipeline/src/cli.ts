@@ -3,6 +3,8 @@
 //   assemble [--from <dir>]   every live spec → build/openapi.json, build/specs.json
 //                             (--from reads *.yaml in a folder, as if each were a pointer's document)
 //   resources                 build/openapi.json → the resource classes for each language
+//   release <commit>          the comparisons in build/ → build/release.json and notes.md;
+//                             prints the version, or nothing if nothing changed
 //
 // The generators run between the two (scripts/generate.sh).
 
@@ -13,6 +15,7 @@ import { emitPython } from "./emit-python.ts";
 import { emitTypeScript } from "./emit-typescript.ts";
 import { fromBytes, liveSpecs } from "./live-specs.ts";
 import { merge, type Document, type LiveSpec } from "./merge.ts";
+import { writeRelease } from "./release.ts";
 import { resources } from "./resources.ts";
 
 const ROOT = resolvePath(import.meta.dirname, "../..");
@@ -44,7 +47,7 @@ async function emitResources(): Promise<void> {
   const merged = JSON.parse(await readFile(join(BUILD, "openapi.json"), "utf8")) as Document;
   const root = resources(merged);
   await writeFile(join(ROOT, "typescript/src/resources.gen.ts"), emitTypeScript(root));
-  await writeFile(join(ROOT, "python/src/sagamento/_resources.py"), emitPython(root, merged));
+  await writeFile(join(ROOT, "python/src/sagamento/resources.py"), emitPython(root, merged));
   console.log("wrote the resource classes");
 }
 
@@ -53,7 +56,8 @@ const fromIndex = args.indexOf("--from");
 try {
   if (command === "assemble") await assemble(fromIndex >= 0 ? resolvePath(args[fromIndex + 1]) : undefined);
   else if (command === "resources") await emitResources();
-  else throw new Error("usage: cli.ts assemble [--from <dir>] | resources");
+  else if (command === "release" && args[0]) process.stdout.write((await writeRelease(ROOT, args[0])) ?? "");
+  else throw new Error("usage: cli.ts assemble [--from <dir>] | resources | release <commit>");
 } catch (error) {
   console.error(error instanceof Error ? `${error.name}: ${error.message}` : error);
   process.exitCode = 1;

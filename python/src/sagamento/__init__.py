@@ -9,7 +9,7 @@
 """
 
 from ._errors import SagamentoError
-from ._resources import AsyncSagamento, Sagamento
+from .resources import AsyncSagamento, Sagamento
 from ._retry import RetryPolicy
 
 __all__ = ["AsyncSagamento", "RetryPolicy", "Sagamento", "SagamentoError"]

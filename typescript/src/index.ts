@@ -5,7 +5,7 @@
 //   const station = await api.stations.get(stationId);
 //   for await (const s of api.organizations.stations.list(organizationId)) { … }
 
-export { Sagamento } from "./resources.gen.js";
+export * from "./resources.gen.js";
 export { SagamentoError, type FieldProblem } from "./error.js";
 export type { SagamentoOptions, Page } from "./core.js";
 export type { RetryPolicy } from "./retry.js";

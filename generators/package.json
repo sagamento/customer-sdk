@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@hey-api/openapi-ts": "0.99.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "@microsoft/api-extractor": "7.60.2"
   }
 }

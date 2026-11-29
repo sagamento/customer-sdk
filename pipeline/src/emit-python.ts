@@ -51,7 +51,7 @@ function className(group: Group, mode: Mode): string {
 }
 
 function attributes(group: Group, mode: Mode): string[] {
-  return group.children.map((c) => `        self.${snake(last(c))} = ${className(c, mode)}(core)`);
+  return group.children.map((c) => `        self.${snake(last(c))}: ${className(c, mode)} = ${className(c, mode)}(core)`);
 }
 
 function groupClass(group: Group, mode: Mode, doc: Document): string {
