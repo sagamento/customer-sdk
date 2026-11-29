@@ -158,7 +158,8 @@ paths:
       parameters:
         - { name: cursor, in: query, schema: { type: string, format: uuid } }
       responses:
-        "200": { description: Every station the caller may read, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+        "200": { description: Every station the caller may read, a page at a time, in ID order, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
 
 components:
