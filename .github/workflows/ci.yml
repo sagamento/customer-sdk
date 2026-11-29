@@ -1,0 +1,88 @@
+# ci.yml: every change builds both SDKs and tests them (platform ADR 0089).
+#
+#   test  the pipeline's own tests; then both SDKs generated from the test
+#         fixture (no AWS) and tested against a fake API.
+#   live  both SDKs generated from every live spec, through the pointers
+#         (D2), with the read role from platform-infra's stack
+#         platform-developer-site: it can read the pointers and the specs,
+#         and publish nothing. A live spec the SDK can't name fails here,
+#         before any release.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            generators/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: npm ci
+      - run: npm ci --prefix generators
+      - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
+      - name: The pipeline
+        working-directory: pipeline
+        run: npx tsc -p tsconfig.json && npx vitest run
+      - name: Generate both SDKs from the fixture
+        run: scripts/generate.sh --from pipeline/test/fixtures
+      - name: TypeScript
+        working-directory: typescript
+        run: npx tsc -p tsconfig.json && npx vitest run && npx tsc -p tsconfig.build.json
+      - name: Python
+        working-directory: python
+        run: PYTHONPATH=src python -m pytest -q tests
+
+  live:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write # the read role, by GitHub's sign-in; no secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            generators/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-read
+          aws-region: us-east-1
+      - run: npm ci
+      - run: npm ci --prefix generators
+      - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
+      - name: Generate both SDKs from every live spec
+        run: scripts/generate.sh
+      - name: Both compile
+        run: |
+          (cd typescript && npx tsc -p tsconfig.build.json)
+          (cd python && PYTHONPATH=src python -c "import sagamento; print(sagamento.Sagamento)")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openapi
+          path: build/

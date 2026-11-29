@@ -1,0 +1,298 @@
+openapi: 3.1.1
+info:
+  title: Organizations & Stations
+  version: 0.1.0
+  description: >-
+    The organizations and stations that exist and who owns them (platform
+    ADR 0061, ADR 0079). Every POST and PATCH needs an Idempotency-Key;
+    every failure is Problem Details; anything the caller may not see is 404.
+servers:
+  - url: https://api.sagamento.com
+
+paths:
+  /v1/organizations:
+    post:
+      operationId: createOrganization
+      summary: Create an organization; the caller becomes its admin
+      x-sagamento-action: organization.create
+      security: [{ signedIn: [organizations:write] }]
+      x-sagamento-problems: [malformed-request, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-found, internal]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewOrganization" }
+      responses:
+        "201":
+          description: Created
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /v1/organizations/{organizationId}:
+    parameters: [{ $ref: "#/components/parameters/OrganizationId" }]
+    get:
+      operationId: readOrganization
+      x-sagamento-action: organization.read
+      security: [{ signedIn: [organizations:read] }]
+      x-sagamento-problems: [not-signed-in, not-found, internal]
+      responses:
+        "200": { description: The organization, content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateOrganization
+      summary: Change the profile; only the fields sent change
+      x-sagamento-action: organization.update.profile
+      security: [{ signedIn: [organizations:write] }]
+      x-sagamento-problems: [malformed-request, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-allowed, not-found, internal]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationChanges" } } }
+      responses:
+        "200": { description: The organization after the change, content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /v1/organizations/{organizationId}/stations:
+    parameters: [{ $ref: "#/components/parameters/OrganizationId" }]
+    get:
+      operationId: listOrganizationStations
+      summary: The organization's stations, in ID order; callLetters looks one up
+      x-sagamento-action: organization.read
+      security: [{ signedIn: [stations:read] }]
+      x-sagamento-problems: [malformed-request, not-signed-in, not-found, internal]
+      parameters:
+        - { name: callLetters, in: query, schema: { $ref: "#/components/schemas/CallLetters" } }
+        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: A page, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /v1/organizations/{organizationId}/allowed-actions:
+    parameters: [{ $ref: "#/components/parameters/OrganizationId" }]
+    get:
+      operationId: organizationAllowedActions
+      x-sagamento-action: organization.read
+      security: [{ signedIn: [organizations:read] }]
+      x-sagamento-problems: [not-signed-in, not-found, internal]
+      responses:
+        "200": { description: What the caller may do there, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /v1/stations:
+    post:
+      operationId: createStation
+      x-sagamento-action: station.create
+      security: [{ signedIn: [stations:write] }]
+      x-sagamento-problems: [malformed-request, conflict, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-allowed, not-found, internal]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewStation" } } }
+      responses:
+        "201":
+          description: Created
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /v1/stations/{stationId}:
+    parameters: [{ $ref: "#/components/parameters/StationId" }]
+    get:
+      operationId: readStation
+      x-sagamento-action: station.read
+      security: [{ signedIn: [stations:read] }]
+      x-sagamento-problems: [not-signed-in, not-found, internal]
+      responses:
+        "200": { description: The station, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateStation
+      summary: Change fields; each field group is checked as its own action
+      description: >-
+        name, website, address and locale need station.update.profile;
+        callLetters needs station.update.call-letters; timeZone needs
+        station.update.time-zone.
+      x-sagamento-action: station.update.profile
+      security: [{ signedIn: [stations:write] }]
+      x-sagamento-problems: [malformed-request, conflict, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-allowed, not-found, internal]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/StationChanges" } } }
+      responses:
+        "200": { description: The station after the change, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /v1/stations/{stationId}/allowed-actions:
+    parameters: [{ $ref: "#/components/parameters/StationId" }]
+    get:
+      operationId: stationAllowedActions
+      x-sagamento-action: station.read
+      security: [{ signedIn: [stations:read] }]
+      x-sagamento-problems: [not-signed-in, not-found, internal]
+      responses:
+        "200": { description: What the caller may do there, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /v1/me/stations:
+    get:
+      operationId: myStations
+      summary: The caller's stations
+      x-sagamento-action: station.read
+      security: [{ signedIn: [stations:read] }]
+      x-sagamento-problems: [malformed-request, not-signed-in, internal]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Every station the caller may read, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    signedIn:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.sagamento.com/oauth2/authorize
+          tokenUrl: https://auth.sagamento.com/oauth2/token
+          scopes:
+            organizations:read: Read organizations
+            organizations:write: Create and change organizations
+            stations:read: Read stations
+            stations:write: Create and change stations
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A Structured Field String, unique per change, for example "8e03978e-40d5-43e8-bc93-6894a57f9324".
+      schema: { type: string }
+    OrganizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    StationId: { name: stationId, in: path, required: true, schema: { type: string, format: uuid } }
+
+  responses:
+    Problem:
+      description: RFC 9457 Problem Details
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [type, title, status, code]
+            properties:
+              type: { type: string }
+              title: { type: string }
+              status: { type: integer }
+              code: { type: string }
+              detail: { type: string }
+              instance: { type: string }
+              errors:
+                type: array
+                items:
+                  type: object
+                  properties: { pointer: { type: string }, code: { type: string }, detail: { type: string } }
+
+  schemas:
+    CallLetters: { type: string, pattern: "^[A-Z0-9]{1,8}$" }
+    Website: { type: [string, "null"], format: uri, maxLength: 2000 }
+    PostalAddress:
+      description: schema.org PostalAddress; addressCountry is ISO 3166-1 alpha-2.
+      type: [object, "null"]
+      additionalProperties: false
+      properties:
+        streetAddress: { type: string, maxLength: 200 }
+        addressLocality: { type: string, maxLength: 200 }
+        addressRegion: { type: string, maxLength: 200 }
+        postalCode: { type: string, maxLength: 200 }
+        addressCountry: { type: string, pattern: "^[A-Z]{2}$" }
+    Name: { type: string, minLength: 1, maxLength: 200 }
+
+    NewOrganization:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        website: { $ref: "#/components/schemas/Website" }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+    OrganizationChanges:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        website: { $ref: "#/components/schemas/Website" }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+    Organization:
+      type: object
+      required: [id, name, website, address, version, createdAtMs, updatedAtMs]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: "#/components/schemas/Name" }
+        website: { $ref: "#/components/schemas/Website" }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+        version: { type: integer, minimum: 1 }
+        createdAtMs: { type: integer }
+        updatedAtMs: { type: integer }
+
+    NewStation:
+      type: object
+      additionalProperties: false
+      required: [organizationId, callLetters, name, timeZone, locale]
+      properties:
+        organizationId: { type: string, format: uuid }
+        callLetters: { $ref: "#/components/schemas/CallLetters" }
+        name: { $ref: "#/components/schemas/Name" }
+        website: { $ref: "#/components/schemas/Website" }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+        timeZone: { type: string, description: "An IANA time zone, such as Europe/Copenhagen." }
+        locale: { type: string, description: "A canonical BCP 47 tag, such as da-DK." }
+    StationChanges:
+      type: object
+      additionalProperties: false
+      properties:
+        callLetters: { $ref: "#/components/schemas/CallLetters" }
+        name: { $ref: "#/components/schemas/Name" }
+        website: { $ref: "#/components/schemas/Website" }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+        timeZone: { type: string }
+        locale: { type: string }
+    Station:
+      type: object
+      required: [id, organizationId, callLetters, name, website, address, timeZone, locale, version, createdAtMs, updatedAtMs]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        callLetters: { $ref: "#/components/schemas/CallLetters" }
+        name: { $ref: "#/components/schemas/Name" }
+        website: { $ref: "#/components/schemas/Website" }
+        address: { $ref: "#/components/schemas/PostalAddress" }
+        timeZone: { type: string }
+        locale: { type: string }
+        version: { type: integer, minimum: 1 }
+        createdAtMs: { type: integer }
+        updatedAtMs: { type: integer }
+    StationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Station" } }
+        nextCursor: { type: [string, "null"], format: uuid }
+    AllowedActions:
+      type: object
+      required: [actions]
+      properties:
+        actions: { type: array, items: { type: string } }
