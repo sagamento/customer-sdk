@@ -118,7 +118,7 @@ describe("pointers", () => {
     });
   });
 
-  it("refuses a tagged parameter with another name", () => {
+  it("refuses a parameter with another name", () => {
     expect(() => pointer("/broadcast/x/api-spec", "{}")).toThrow("isn't named");
   });
 

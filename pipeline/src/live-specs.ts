@@ -5,11 +5,13 @@
 
 import { createHash } from "node:crypto";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { DescribeParametersCommand, GetParameterCommand, GetParametersCommand, SSMClient } from "@aws-sdk/client-ssm";
+import { DescribeParametersCommand, GetParameterCommand, GetParametersCommand, ListTagsForResourceCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { parse } from "yaml";
 import type { Document, LiveSpec } from "./merge.ts";
 
 const POINTER = /^\/broadcast\/([a-z0-9-]+)\/v1\/api-spec$/;
+const CONTRACT_TAG = "sagamento:contract";
+const CONTRACT = "api-spec/v1";
 const BUCKET_PARAMETER = "/broadcast/platform-artifacts/bucket-arn";
 
 export class LiveSpecError extends Error {
@@ -37,24 +39,35 @@ export async function liveSpecs(ssm = new SSMClient({}), s3 = new S3Client({})):
   );
 }
 
+// Lists every parameter under /broadcast/ and keeps those named like a
+// pointer that carry the tag. (Filtering by tag in DescribeParameters would
+// need tag:GetResources on the whole account; the role has only what this
+// needs.)
 export async function findPointers(ssm: SSMClient): Promise<Pointer[]> {
   const names: string[] = [];
   let next: string | undefined;
   do {
     const page = await ssm.send(
       new DescribeParametersCommand({
-        ParameterFilters: [{ Key: "tag:sagamento:contract", Values: ["api-spec/v1"] }],
+        ParameterFilters: [{ Key: "Path", Option: "Recursive", Values: ["/broadcast/"] }],
         NextToken: next,
       }),
     );
-    for (const p of page.Parameters ?? []) if (p.Name) names.push(p.Name);
+    for (const p of page.Parameters ?? []) if (p.Name && POINTER.test(p.Name)) names.push(p.Name);
     next = page.NextToken;
   } while (next);
 
+  const tagged: string[] = [];
+  for (const name of names) {
+    const { TagList = [] } = await ssm.send(new ListTagsForResourceCommand({ ResourceType: "Parameter", ResourceId: name }));
+    if (TagList.some((t) => t.Key === CONTRACT_TAG && t.Value === CONTRACT)) tagged.push(name);
+    else console.warn(`${name} is named like a pointer but lacks ${CONTRACT_TAG} = ${CONTRACT}; skipped`);
+  }
+
   const pointers: Pointer[] = [];
-  for (let i = 0; i < names.length; i += 10) {
+  for (let i = 0; i < tagged.length; i += 10) {
     const { Parameters = [], InvalidParameters = [] } = await ssm.send(
-      new GetParametersCommand({ Names: names.slice(i, i + 10) }),
+      new GetParametersCommand({ Names: tagged.slice(i, i + 10) }),
     );
     if (InvalidParameters.length) throw new LiveSpecError(`pointers vanished while reading: ${InvalidParameters.join(", ")}`);
     for (const p of Parameters) pointers.push(pointer(p.Name ?? "", p.Value ?? ""));
@@ -64,7 +77,7 @@ export async function findPointers(ssm: SSMClient): Promise<Pointer[]> {
 
 export function pointer(name: string, value: string): Pointer {
   const stack = POINTER.exec(name)?.[1];
-  if (!stack) throw new LiveSpecError(`${name} carries the api-spec/v1 tag but isn't named /broadcast/<stack>/v1/api-spec`);
+  if (!stack) throw new LiveSpecError(`${name} isn't named /broadcast/<stack>/v1/api-spec`);
   let parsed: unknown;
   try {
     parsed = JSON.parse(value);
