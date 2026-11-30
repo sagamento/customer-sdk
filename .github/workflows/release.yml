@@ -10,10 +10,12 @@
 #   2. The version, by machine: the spec diff (oasdiff), each language's
 #      public surface (api-extractor, griffe) and the packages' content,
 #      against the last release. Nothing changed: nothing is released.
-#   3. npm, then PyPI, by trusted publishing: no token exists. Each skips a
-#      version it already has, so a failed run can simply run again.
-#   4. The GitHub release v<version> is the record (D3): its specs, its
-#      surfaces and its packages, which the next run compares against.
+#   3. npm, then PyPI (its own job, on x86), by trusted publishing: no token
+#      exists. Each skips a version it already has, so a failed run can
+#      simply run again.
+#   4. The GitHub release v<version> is the record (D3), made last: its
+#      specs, its surfaces and its packages, which the next run compares
+#      against.
 name: release
 
 on:
@@ -32,8 +34,10 @@ jobs:
   release:
     runs-on: ubuntu-24.04-arm
     permissions:
-      contents: write # the GitHub release and its tag
-      id-token: write # AWS, npm and PyPI, by GitHub's sign-in
+      contents: read
+      id-token: write # AWS and npm, by GitHub's sign-in
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -99,19 +103,53 @@ jobs:
             # ./ so npm reads a file, not the GitHub shorthand owner/repo.
             npm publish "./build/sagamento-$VERSION.tgz" --access public --provenance
           fi
-      - name: PyPI
+      - name: Hand the release to the next jobs
         if: steps.version.outputs.version != ''
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            build/release.json
+            build/openapi.json
+            build/specs.json
+            build/notes.md
+            build/surface/typescript.api.md
+            build/sagamento-*.tgz
+            python/dist/
+
+  # PyPI's publishing action runs in a container built for x86 only, so this
+  # job runs on an x86 runner.
+  pypi:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write # PyPI, by GitHub's sign-in
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: python/dist
           skip-existing: true
 
-      - name: The record
-        if: steps.version.outputs.version != ''
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
+  record:
+    needs: [release, pypi]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write # the GitHub release and its tag
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: The GitHub release
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file build/notes.md \
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" \
+            --notes-file build/notes.md \
             build/release.json build/openapi.json build/specs.json build/surface/typescript.api.md \
             "build/sagamento-$VERSION.tgz" python/dist/*
           {
