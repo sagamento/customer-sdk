@@ -9,6 +9,14 @@
 #         before any release. Then the version the next release would get,
 #         by the same comparison release.yml makes, so a breaking change
 #         also fails here first.
+#   trigger  the release trigger's types and tests pass, and its zip builds
+#         to the same bytes twice (ADR 0080 D1).
+# On main, publish the trigger (ADR 0080; the role is platform-infra's
+# stack platform-developer-site, publishing.tf): rebuild the zip, which
+# must be the bytes the tests passed; attest its provenance (cosign,
+# keyless); upload it to that stack's folder in the artifacts bucket and
+# have AWS Signer sign it (trigger/scripts/publish-zip.sh). A deploy is a
+# pin pull request in platform-infra.
 name: ci
 
 on:
@@ -97,3 +105,89 @@ jobs:
         with:
           name: openapi
           path: build/
+
+  trigger:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      zip: ${{ steps.zip.outputs.sha256 }}
+    defaults:
+      run:
+        working-directory: trigger
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --workspace trigger --include-workspace-root=false
+        working-directory: .
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the zip twice; the bytes must be the same
+        id: zip
+        run: |
+          npm run build
+          first="$(cat dist/lambda.zip.sha256)"
+          npm run build
+          [ "$(cat dist/lambda.zip.sha256)" = "$first" ] || { echo "::error::the trigger's build isn't deterministic"; exit 1; }
+          echo "sha256=${first}" >> "$GITHUB_OUTPUT"
+          echo "trigger zip sha256 \`${first}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  publish-trigger:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: trigger
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write # cosign's keyless signature, and the publish role
+    defaults:
+      run:
+        working-directory: trigger
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --workspace trigger --include-workspace-root=false
+        working-directory: .
+      - name: Build the zip again (the same bytes the tests passed)
+        env:
+          TESTED: ${{ needs.trigger.outputs.zip }}
+        run: |
+          npm run build
+          built="$(cat dist/lambda.zip.sha256)"
+          [ "$built" = "$TESTED" ] || { echo "::error::the rebuild is ${built}, the tested zip ${TESTED}: the build isn't deterministic"; exit 1; }
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - name: Attest the zip's provenance (cosign, keyless), and check it
+        run: |
+          jq -n --arg repo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --arg sha "$GITHUB_SHA" \
+                --arg ref "$GITHUB_REF" --arg workflow "${GITHUB_WORKFLOW_REF}" \
+                --arg run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}" '{
+            buildDefinition: {
+              buildType: "https://github.com/sagamento/platform-sdk/blob/main/trigger/scripts/build.mjs",
+              externalParameters: {workflow: $workflow, ref: $ref},
+              resolvedDependencies: [{uri: ("git+" + $repo + "@" + $ref), digest: {gitCommit: $sha}}]
+            },
+            runDetails: {builder: {id: $workflow}, metadata: {invocationId: $run}}
+          }' > dist/provenance.json
+          cosign attest-blob --yes --type slsaprovenance1 --predicate dist/provenance.json \
+            --bundle dist/lambda.zip.sigstore.json dist/lambda.zip
+          cosign verify-blob-attestation --type slsaprovenance1 --bundle dist/lambda.zip.sigstore.json \
+            --certificate-identity "${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com dist/lambda.zip
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-lambda-publish
+          aws-region: us-east-1
+      - name: Upload and sign the zip, and show the pin
+        run: |
+          pin="$(scripts/publish-zip.sh dist/lambda.zip trigger dist/lambda.zip.sigstore.json)"
+          printf '%s\n' "$pin"
+          { echo "Pin for platform-infra \`stacks/platform-developer-site/lambdas.json\`:"; echo '```json'; echo "$pin"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
