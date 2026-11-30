@@ -96,7 +96,8 @@ jobs:
           if npm view "sagamento@$VERSION" version >/dev/null 2>&1; then
             echo "sagamento@$VERSION is already on npm"
           else
-            npm publish "build/sagamento-$VERSION.tgz" --access public --provenance
+            # ./ so npm reads a file, not the GitHub shorthand owner/repo.
+            npm publish "./build/sagamento-$VERSION.tgz" --access public --provenance
           fi
       - name: PyPI
         if: steps.version.outputs.version != ''
