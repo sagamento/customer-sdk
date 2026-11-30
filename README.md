@@ -57,6 +57,7 @@ specs.
 | `typescript/` | The `sagamento` npm package: the hand-written layer, and the generated code once built. |
 | `python/` | The `sagamento` PyPI package, the same. |
 | `scripts/generate.sh` | Runs the steps in order. |
+| `trigger/` | The release trigger (D8): a Lambda function, deployed by platform-infra's stack `platform-developer-site`, that starts `release.yml` as the GitHub App `sagamento-sdk-release`. Also `token.ts`, the record job's sign-in as that App. |
 
 ## Local work
 
@@ -87,12 +88,21 @@ changes (D8) and when `main` changes. Nobody picks the number (D3, D12):
   failed run can run again.
 - **The record:** the GitHub release `v<version>`, with the specs it was
   built from (`specs.json`), its spec, its surfaces and its packages. The
-  next run compares against it.
+  next run compares against it. The record job makes it as the App
+  `sagamento-sdk-release`, the only one besides admins that may create a
+  `v*` tag here; no tag is ever moved or deleted.
+
+**The trigger (D8):** a change to any `/broadcast/<stack>/v1/api-spec`
+pointer goes, through EventBridge and a queue, to the function in
+`trigger/`. It signs the App's JWT with the App's key in KMS (the key never
+leaves it) and starts `release.yml` on `main`. A start GitHub refuses comes
+back every 5 minutes for 24 hours, then raises an alarm. CI on `main`
+builds, attests and signs the function's zip; a deploy is a pin pull
+request in platform-infra (`stacks/platform-developer-site/lambdas.json`).
 
 CI's `live` job works out the version the next release would get, by the
 same comparison, on every pull request.
 
 ## Not here yet
 
-The developer site (D5) and the trigger that starts a release when a spec
-changes (D8).
+The developer site (D5).
