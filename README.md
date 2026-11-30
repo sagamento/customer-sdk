@@ -68,8 +68,31 @@ scripts/generate.sh --from pipeline/test/fixtures    # or no flag: every live sp
 (cd python && PYTHONPATH=src python -m pytest tests)
 ```
 
+## Releases
+
+`release.yml` releases both packages at one version, when a live spec
+changes (D8) and when `main` changes. Nobody picks the number (D3, D12):
+
+- **The comparison, with the last release:** the spec diff (oasdiff), each
+  language's public surface (api-extractor's report, griffe), and the
+  packages' content. The largest change wins; nothing changed means no
+  release.
+- **The numbers:** the first release is 0.1.0, and the SDK stays below
+  1.0.0 until launch. Below 1.0.0 a breaking change raises the second
+  number (0.1.x → 0.2.0) and anything else the third.
+- **A breaking change inside a live API version stops the run** (ADR 0045
+  D3); the service's own CI should have refused it.
+- **Publishing:** npm, then PyPI, by trusted publishing, with provenance.
+  No token exists. A version a registry already has is skipped, so a
+  failed run can run again.
+- **The record:** the GitHub release `v<version>`, with the specs it was
+  built from (`specs.json`), its spec, its surfaces and its packages. The
+  next run compares against it.
+
+CI's `live` job works out the version the next release would get, by the
+same comparison, on every pull request.
+
 ## Not here yet
 
-The release (versions from the spec diff and the public surface, D3 and
-D12; tokenless publishing to npm and PyPI, D9) and the developer site
-(D5) come next.
+The developer site (D5) and the trigger that starts a release when a spec
+changes (D8).

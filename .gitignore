@@ -5,7 +5,7 @@ dist/
 typescript/src/generated/
 typescript/src/resources.gen.ts
 python/src/sagamento/_generated/
-python/src/sagamento/_resources.py
+python/src/sagamento/resources.py
 __pycache__/
 *.egg-info/
 .venv/
