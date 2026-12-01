@@ -15,7 +15,13 @@ pip install sagamento=={{ site.version }}
 
 ## Sign in
 
-Every call carries an OAuth 2.0 access token from `auth.sagamento.com`, with the scopes the call needs. Each endpoint in [the API reference]({{ site.base }}reference/) names its scopes.
+Every call carries an OAuth 2.0 access token from `auth.sagamento.com`. There are three ways to get one, depending on who is calling:
+
+- **A person**, in an app: signs in with their Sagamento account, and the app gets a token for them (the authorization code flow).
+- **An organization's agent**, such as an integration, a script or an AI host acting for the organization: has its own client ID and secret, and gets its tokens with the client credentials flow. Its organization decides what it may do, as for a person.
+- **A person's own scripts**: use an access token the person creates for them, with the actions it may take and an end date. It can only do less than the person can, never more.
+
+Creating agents and access tokens arrives with Sagamento's identity and access service. Each endpoint in [the API reference]({{ site.base }}reference/) names the scopes its token needs.
 
 ```python
 from sagamento import Sagamento
