@@ -23,8 +23,13 @@ raw=build/site-raw
 rm -rf "$raw"
 mkdir -p "$raw"
 
+# The spec the pages show, with the release's version: releases from 0.2.0
+# carry it already; 0.1.0's record says 0.0.0, so the site stamps it.
+cp "$release/openapi.json" "$raw/openapi.json"
+node pipeline/src/cli.ts stamp "$version" "$raw/openapi.json"
+
 # The REST reference: Redocly's static build of the spec (rewritten by build.ts).
-node_modules/.bin/redocly build-docs "$release/openapi.json" --output "$raw/reference.html" --title "Sagamento API reference"
+node_modules/.bin/redocly build-docs "$raw/openapi.json" --output "$raw/reference.html" --title "Sagamento API reference"
 
 # TypeScript: TypeDoc over the released package's types.
 mkdir -p "$raw/typescript-package"
@@ -57,4 +62,4 @@ generators/node_modules/.bin/typedoc \
 python -c "import importlib.metadata as m, sys; v = m.version('sagamento'); sys.exit(0 if v == '$version' else f'pdoc would document sagamento {v}, not $version')"
 pdoc sagamento --template-directory site/theme/pdoc --output-directory "$raw/python"
 
-node site/src/build.ts --raw "$raw" --spec "$release/openapi.json" --version "$version" --releases "$releases" --out build/site
+node site/src/build.ts --raw "$raw" --spec "$raw/openapi.json" --version "$version" --releases "$releases" --out build/site
