@@ -102,9 +102,12 @@ jobs:
       - name: Every page in Chromium, under the live site's security policy
         run: |
           (cd site && npx playwright install --with-deps chromium)
+          # A path without an extension is redirected by CloudFront itself
+          # (viewer-request.js), never read from the bucket, so its answer
+          # carries the path's policy even before the site has any files.
           policy() { curl -sSI "https://developer.sagamento.com$1" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip'; }
-          site="$(policy /)"
-          reference="$(policy /reference/)"
+          site="$(policy /policy)"
+          reference="$(policy /reference/policy)"
           [ -n "$site" ] && [ -n "$reference" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
           node site/src/check.ts build/site "$site" "$reference"
 
