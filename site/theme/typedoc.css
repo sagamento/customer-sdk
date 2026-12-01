@@ -1,0 +1,18 @@
+/* TypeDoc in the site's colours (api-0004 D3), passed as its customCss.
+   TypeDoc keeps its own layout; only its colour variables change. */
+
+:root {
+  --light-color-background: #fbfaf8;
+  --light-color-background-secondary: #f1eee9;
+  --light-color-text: #1b1a19;
+  --light-color-text-aside: #5d5a56;
+  --light-color-link: #c2410c;
+  --light-color-accent: #e4e0da;
+
+  --dark-color-background: #141312;
+  --dark-color-background-secondary: #1f1d1b;
+  --dark-color-text: #f1efec;
+  --dark-color-text-aside: #a8a39c;
+  --dark-color-link: #fb923c;
+  --dark-color-accent: #2c2a28;
+}

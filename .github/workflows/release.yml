@@ -20,6 +20,11 @@
 #      tags: the release role signs the App's JWT with its key in KMS
 #      (trigger/src/token.ts), for a token that may only write this
 #      repository's contents, for an hour.
+#   5. The developer site (D5; platform-api api-0004), last, from the
+#      release's own files on its GitHub release, so its pages describe
+#      exactly what was released. A run that releases nothing rebuilds the
+#      latest addresses from the last release. Every page is checked in
+#      Chromium under the live site's security policy before upload.
 name: release
 
 on:
@@ -183,3 +188,63 @@ jobs:
             echo
             cat build/notes.md
           } >> "$GITHUB_STEP_SUMMARY"
+
+  site:
+    needs: [release, record]
+    # After the record when there was a release; after the release job alone
+    # when there wasn't (the record is skipped), from the last release.
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.record.result != 'failure' }}
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write # the release role, which uploads the site
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            generators/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: npm ci
+      - run: npm ci --prefix generators
+      - name: The release, and every release before it
+        id: release
+        run: |
+          version="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir -p build/release
+          gh release download "v$version" --repo "$GITHUB_REPOSITORY" --dir build/release \
+            --pattern openapi.json --pattern "sagamento-$version.tgz" --pattern "sagamento-$version-py3-none-any.whl"
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName,publishedAt \
+            --jq '[.[] | {version: (.tagName | ltrimstr("v")), published: (.publishedAt[:10])}]' > build/releases.json
+      - run: pip install -r generators/requirements.txt "build/release/sagamento-${{ steps.release.outputs.version }}-py3-none-any.whl"
+      - name: The site
+        run: scripts/site.sh build/release "${{ steps.release.outputs.version }}" build/releases.json
+      - name: Every page in Chromium, under the live site's security policy
+        run: |
+          (cd site && npx playwright install --with-deps chromium)
+          # A path without an extension is redirected by CloudFront itself
+          # (viewer-request.js), never read from the bucket, so its answer
+          # carries the path's policy even before the site has any files.
+          policy() { curl -sSI "https://developer.sagamento.com$1" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip'; }
+          site="$(policy /policy)"
+          reference="$(policy /reference/policy)"
+          [ -n "$site" ] && [ -n "$reference" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
+          node site/src/check.ts build/site "$site" "$reference"
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-release
+          aws-region: us-east-1
+      - name: Upload
+        run: |
+          node site/src/upload.ts build/site "${{ steps.release.outputs.version }}" broadcast-platform-developer-site-804170663926 E3JZYN9PRCZ6EY
+          echo "developer.sagamento.com serves **sagamento ${{ steps.release.outputs.version }}**." >> "$GITHUB_STEP_SUMMARY"

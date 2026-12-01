@@ -1,0 +1,24 @@
+---
+layout: layout.njk
+title: Releases · Sagamento developers
+description: Every release of the Sagamento SDK, newest first.
+noRelease: true
+permalink: /releases/
+---
+    <h1>Releases</h1>
+    <p class="lede">Every release of <code>sagamento</code>, newest first. A release's pages never change.</p>
+
+    <table>
+      <thead>
+        <tr><th>Release</th><th>Published</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+{%- for release in site.releases %}
+        <tr>
+          <td><a href="/releases/{{ release.version }}/">{{ release.version }}</a>{% if loop.first %} (latest){% endif %}</td>
+          <td>{{ release.published }}</td>
+          <td><a href="https://github.com/sagamento/platform-sdk/releases/tag/v{{ release.version }}">What changed</a></td>
+        </tr>
+{%- endfor %}
+      </tbody>
+    </table>
