@@ -9,6 +9,10 @@
 #         before any release. Then the version the next release would get,
 #         by the same comparison release.yml makes, so a breaking change
 #         also fails here first.
+#   site  the developer site's tests; then the site built from the test
+#         fixture's packages, as release.yml builds it from a release's,
+#         and every page opened in Chromium under the live site's security
+#         policy (platform-api api-0004 D4).
 #   trigger  the release trigger's types and tests pass, and its zip builds
 #         to the same bytes twice (ADR 0080 D1).
 # On main, publish the trigger (ADR 0080; the role is platform-infra's
@@ -61,6 +65,48 @@ jobs:
       - name: Python
         working-directory: python
         run: PYTHONPATH=src python -m pytest -q tests
+
+  site:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            generators/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: npm ci
+      - run: npm ci --prefix generators
+      - run: pip install -r generators/requirements.txt
+      - name: The site's own tests
+        working-directory: site
+        run: npx tsc -p tsconfig.json && npx vitest run
+      - name: A release from the fixture, laid out as a GitHub release
+        run: |
+          scripts/generate.sh --from pipeline/test/fixtures
+          mkdir -p build/release
+          cp build/openapi.json build/release/
+          (cd typescript && npx tsc -p tsconfig.build.json && npm pack --pack-destination ../build/release)
+          python -m build python --wheel --outdir build/release
+          pip install build/release/sagamento-0.0.0-py3-none-any.whl
+          echo '[{"version": "0.0.0", "published": "2026-01-01"}]' > build/releases.json
+      - name: The site
+        run: scripts/site.sh build/release 0.0.0 build/releases.json
+      - name: Every page in Chromium, under the live site's security policy
+        run: |
+          (cd site && npx playwright install --with-deps chromium)
+          policy() { curl -sSI "https://developer.sagamento.com$1" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip'; }
+          site="$(policy /)"
+          reference="$(policy /reference/)"
+          [ -n "$site" ] && [ -n "$reference" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
+          node site/src/check.ts build/site "$site" "$reference"
 
   live:
     runs-on: ubuntu-24.04-arm

@@ -57,6 +57,7 @@ specs.
 | `typescript/` | The `sagamento` npm package: the hand-written layer, and the generated code once built. |
 | `python/` | The `sagamento` PyPI package, the same. |
 | `scripts/generate.sh` | Runs the steps in order. |
+| `site/` | developer.sagamento.com (D5; platform-api [api-0004](https://github.com/sagamento/platform-api/blob/main/adrs/api-0004-the-developer-sites-addresses-look-and-rules.md)): our own pages (Eleventy), the themes, and the scripts that assemble a release's references, check them in Chromium under the site's security policy, and upload them. `scripts/site.sh` runs them in order. |
 | `trigger/` | The release trigger (D8): a Lambda function, deployed by platform-infra's stack `platform-developer-site`, that starts `release.yml` as the GitHub App `sagamento-sdk-release`. Also `token.ts`, the record job's sign-in as that App. |
 
 ## Local work
@@ -91,6 +92,13 @@ changes (D8) and when `main` changes. Nobody picks the number (D3, D12):
   next run compares against it. The record job makes it as the App
   `sagamento-sdk-release`, the only one besides admins that may create a
   `v*` tag here; no tag is ever moved or deleted.
+- **The developer site,** last, from the release's own files on its GitHub
+  release: the REST reference (Redocly), the SDK references (TypeDoc,
+  pdoc) and our own pages, under `/releases/<version>/` and at the latest
+  addresses. Every page is opened in Chromium under the live site's
+  security policy first. A release's files are only ever created, never
+  replaced; a run that releases nothing rebuilds the latest addresses from
+  the last release.
 
 **The trigger (D8):** a change to any `/broadcast/<stack>/v1/api-spec`
 pointer goes, through EventBridge and a queue, to the function in
@@ -103,6 +111,3 @@ request in platform-infra (`stacks/platform-developer-site/lambdas.json`).
 CI's `live` job works out the version the next release would get, by the
 same comparison, on every pull request.
 
-## Not here yet
-
-The developer site (D5).

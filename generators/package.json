@@ -7,10 +7,13 @@
   "dependencies": {
     "@hey-api/openapi-ts": "0.99.0",
     "typescript": "6.0.3",
-    "@microsoft/api-extractor": "7.60.2"
+    "@microsoft/api-extractor": "7.60.2",
+    "typedoc": "0.28.20"
   },
   "overrides": {
     "js-yaml": "5.5.0",
-    "minimatch": "11.0.9"
+    "@microsoft/api-extractor": {
+      "minimatch": "11.0.9"
+    }
   }
 }

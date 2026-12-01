@@ -1,0 +1,18 @@
+/* Redoc in the site's colours and type (api-0004 D3). Redoc keeps its own
+   layout; only its variables change, in its light and dark modes. */
+
+#redoc .redoc.light {
+  --bg-color: #fbfaf8;
+  --text-color-primary: #1b1a19;
+  --color-primary-base: #c2410c;
+}
+
+#redoc .redoc.dark {
+  --bg-color: #141312;
+  --text-color-primary: #f1efec;
+  --color-primary-base: #fb923c;
+}
+
+#redoc .redoc {
+  --font-family-base: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
