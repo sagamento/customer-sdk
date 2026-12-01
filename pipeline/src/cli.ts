@@ -5,6 +5,9 @@
 //   resources                 build/openapi.json → the resource classes for each language
 //   release <commit>          the comparisons in build/ → build/release.json and notes.md;
 //                             prints the version, or nothing if nothing changed
+//   stamp <version> <file>    sets the document's info.version: a release's own version
+//                             once it is worked out, or 0.0.0 (UNRELEASED) to compare
+//                             the last release's document with this run's
 //
 // The generators run between the two (scripts/generate.sh).
 
@@ -14,7 +17,7 @@ import { basename, join, resolve as resolvePath } from "node:path";
 import { emitPython } from "./emit-python.ts";
 import { emitTypeScript } from "./emit-typescript.ts";
 import { fromBytes, liveSpecs } from "./live-specs.ts";
-import { merge, type Document, type LiveSpec } from "./merge.ts";
+import { merge, stamp, UNRELEASED, type Document, type LiveSpec } from "./merge.ts";
 import { writeRelease } from "./release.ts";
 import { resources } from "./resources.ts";
 
@@ -51,13 +54,20 @@ async function emitResources(): Promise<void> {
   console.log("wrote the resource classes");
 }
 
+async function stampFile(version: string, file: string): Promise<void> {
+  const document = stamp(JSON.parse(await readFile(file, "utf8")) as Document, version);
+  await writeFile(file, JSON.stringify(document, null, 2) + "\n");
+  console.log(`${file}: info.version ${version}${version === UNRELEASED ? " (unreleased, for the comparison)" : ""}`);
+}
+
 const [command, ...args] = process.argv.slice(2);
 const fromIndex = args.indexOf("--from");
 try {
   if (command === "assemble") await assemble(fromIndex >= 0 ? resolvePath(args[fromIndex + 1]) : undefined);
   else if (command === "resources") await emitResources();
+  else if (command === "stamp" && args[0] && args[1]) await stampFile(args[0], resolvePath(args[1]));
   else if (command === "release" && args[0]) process.stdout.write((await writeRelease(ROOT, args[0])) ?? "");
-  else throw new Error("usage: cli.ts assemble [--from <dir>] | resources | release <commit>");
+  else throw new Error("usage: cli.ts assemble [--from <dir>] | resources | release <commit> | stamp <version> <file>");
 } catch (error) {
   console.error(error instanceof Error ? `${error.name}: ${error.message}` : error);
   process.exitCode = 1;

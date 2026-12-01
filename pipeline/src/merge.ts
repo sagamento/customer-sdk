@@ -4,6 +4,21 @@
 
 import { isDeepStrictEqual } from "node:util";
 
+/**
+ * The merged document's version until a release stamps it (cli.ts stamp):
+ * the version is worked out by comparing documents, so it can't be in the
+ * document being compared. Every comparison sets both sides to this.
+ */
+export const UNRELEASED = "0.0.0";
+
+/** The document with info.version set to a release's version, or to UNRELEASED. */
+export function stamp(document: Document, version: string): Document {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`not a version: ${version}`);
+  const info = document.info;
+  if (info === null || typeof info !== "object" || Array.isArray(info)) throw new Error("the document has no info");
+  return { ...document, info: { ...info, version } };
+}
+
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Document = { [key: string]: Json };
 
@@ -73,7 +88,7 @@ export function merge(specs: readonly LiveSpec[]): Document {
     openapi: "3.1.1",
     info: {
       title: "Sagamento API",
-      version: "0.0.0",
+      version: UNRELEASED,
       description: "One API for every Sagamento capability, assembled from each service's live spec.",
     },
     servers: [{ url: SERVER }],

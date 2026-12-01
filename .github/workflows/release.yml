@@ -89,6 +89,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          node pipeline/src/cli.ts stamp "$VERSION" build/openapi.json
           cp LICENSE typescript/LICENSE
           cp LICENSE python/LICENSE
           (cd typescript && npm version "$VERSION" --no-git-tag-version && npm pack --pack-destination ../build)
