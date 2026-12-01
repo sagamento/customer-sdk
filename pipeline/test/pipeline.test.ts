@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { fromBytes, pointer } from "../src/live-specs.ts";
-import { merge, type Document, type LiveSpec } from "../src/merge.ts";
+import { merge, stamp, UNRELEASED, type Document, type LiveSpec } from "../src/merge.ts";
 import { dotted, resources, type Group } from "../src/resources.ts";
 
 const stations = parse(readFileSync(new URL("./fixtures/stations.yaml", import.meta.url), "utf8")) as Document;
@@ -127,5 +127,23 @@ describe("pointers", () => {
     const good = createHash("sha256").update(bytes).digest("hex");
     expect(fromBytes({ stack: "s", key: "k", sha256: good }, bytes).document).toEqual({ openapi: "3.1.1" });
     expect(() => fromBytes({ stack: "s", key: "k", sha256: "b".repeat(64) }, bytes)).toThrow("but its pointer says");
+  });
+});
+
+describe("stamp", () => {
+  const document: Document = { openapi: "3.1.1", info: { title: "Sagamento API", version: UNRELEASED }, paths: {} };
+
+  it("sets the release's version, and changes nothing else", () => {
+    expect(stamp(document, "0.2.0")).toEqual({ ...document, info: { title: "Sagamento API", version: "0.2.0" } });
+    expect(document.info).toEqual({ title: "Sagamento API", version: UNRELEASED });
+  });
+
+  it("puts a release's document back to unreleased, for the comparison", () => {
+    expect(stamp(stamp(document, "0.2.0"), UNRELEASED)).toEqual(document);
+  });
+
+  it("refuses what isn't a version", () => {
+    expect(() => stamp(document, "v0.2.0")).toThrow("not a version");
+    expect(() => stamp(document, "1.2")).toThrow("not a version");
   });
 });
