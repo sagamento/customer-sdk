@@ -24,11 +24,11 @@ const event = {
   version: "0",
   source: "aws.ssm",
   "detail-type": "Parameter Store Change",
-  detail: { name: "/broadcast/platform-stations/v1/api-spec", type: "String", operation: "Update" },
+  detail: { name: "/broadcast/example-library/v1/api-spec", type: "String", operation: "Update" },
 };
 
 test("a change to a live-spec pointer is accepted, whatever the operation", () => {
-  assert.deepEqual(parseChange(event), { pointer: "/broadcast/platform-stations/v1/api-spec", operation: "Update" });
+  assert.deepEqual(parseChange(event), { pointer: "/broadcast/example-library/v1/api-spec", operation: "Update" });
   for (const operation of ["Create", "Delete"]) {
     assert.equal(parseChange({ ...event, detail: { ...event.detail, operation } }).operation, operation);
   }
@@ -37,7 +37,7 @@ test("a change to a live-spec pointer is accepted, whatever the operation", () =
 test("anything the rule can't have passed is refused", () => {
   assert.throws(() => parseChange(null), /not an object/);
   assert.throws(() => parseChange({ ...event, source: "aws.s3" }), /not a Parameter Store Change/);
-  assert.throws(() => parseChange({ ...event, detail: { ...event.detail, name: "/broadcast/platform-stations/v2/api-spec" } }), /pointer/);
+  assert.throws(() => parseChange({ ...event, detail: { ...event.detail, name: "/broadcast/example-library/v2/api-spec" } }), /pointer/);
   assert.throws(() => parseChange({ ...event, detail: { ...event.detail, name: "/broadcast/../v1/api-spec" } }), /pointer/);
   assert.throws(() => parseChange({ ...event, detail: { ...event.detail, operation: "LabelParameterVersion" } }), /operation/);
 });
@@ -92,7 +92,7 @@ test("the queue gets back exactly the messages that failed", async () => {
     },
     (line) => lines.push(line),
   );
-  assert.deepEqual(started, ["/broadcast/platform-stations/v1/api-spec"]);
+  assert.deepEqual(started, ["/broadcast/example-library/v1/api-spec"]);
   assert.deepEqual(result, { batchItemFailures: [{ itemIdentifier: "not-json" }, { itemIdentifier: "refused" }] });
   assert.equal(lines.length, 2);
 });

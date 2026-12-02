@@ -8,8 +8,8 @@ import { parse } from "yaml";
 import { merge, openApi, type Document } from "../src/merge.ts";
 import { checkCurl, readCurl, samples } from "../src/samples.ts";
 
-const stations = parse(readFileSync(new URL("./fixtures/stations.yaml", import.meta.url), "utf8")) as Document;
-const doc = merge([{ stack: "stations", key: "stations.yaml", sha256: "0".repeat(64), document: stations }]);
+const books = parse(readFileSync(new URL("./fixtures/libraries.yaml", import.meta.url), "utf8")) as Document;
+const doc = merge([{ stack: "books", key: "books.yaml", sha256: "0".repeat(64), document: books }]);
 const { samples: all, python: calls } = samples(doc);
 const sample = (id: string) => all.find((s) => s.operationId === id)!;
 const ops = new Map<string, Operation>();
@@ -32,30 +32,30 @@ describe("the samples", () => {
   });
 
   it("walk every result of a list, and leave the paging to the SDK", () => {
-    const s = sample("listOrganizationStations");
-    expect(s.typescript).toMatch(/for await \(const station of api\.organizations\.stations\.list\("[^"]+"\)\) \{/);
-    expect(calls.find((c) => c.operationId === "listOrganizationStations")).toMatchObject({
-      chain: "api.organizations.stations",
+    const s = sample("listLibraryBooks");
+    expect(s.typescript).toMatch(/for await \(const book of api\.libraries\.books\.list\("[^"]+"\)\) \{/);
+    expect(calls.find((c) => c.operationId === "listLibraryBooks")).toMatchObject({
+      chain: "api.libraries.books",
       verb: "list",
       path: ["0193a5e2-4b1c-7d2e-8f3a-1b2c3d4e5f60"],
       query: [],
       bodyType: null,
-      result: "station",
+      result: "book",
     });
     expect(s.curl).not.toContain("cursor");
   });
 
   it("hand the Python writer each body as the team's JSON, with its type's name", () => {
-    expect(calls.find((c) => c.operationId === "updateOrganization")).toMatchObject({
-      bodyType: "OrganizationChanges",
-      body: { name: "Harbour Radio Group North" },
-      result: "organization",
+    expect(calls.find((c) => c.operationId === "updateLibrary")).toMatchObject({
+      bodyType: "LibraryChanges",
+      body: { name: "Harbour Library North" },
+      result: "library",
     });
   });
 
   it("send a PATCH's named example, and a new Idempotency-Key from curl", () => {
-    const s = sample("updateOrganization");
-    expect(readCurl(s.curl).body).toEqual({ name: "Harbour Radio Group North" });
+    const s = sample("updateLibrary");
+    expect(readCurl(s.curl).body).toEqual({ name: "Harbour Library North" });
     expect(s.curl).toContain('-H "Idempotency-Key: \\"$(uuidgen)\\""');
   });
 
@@ -65,22 +65,22 @@ describe("the samples", () => {
 });
 
 describe("the curl check", () => {
-  const create = sample("createStation").curl;
+  const create = sample("createBook").curl;
 
   it("refuses the wrong method or address", () => {
-    expect(checkCurl(doc, op("createStation"), create.replace("-X POST", "-X PUT"))).toContain("sends PUT, not POST");
-    expect(checkCurl(doc, op("createStation"), create.replace("/v1/stations", "/v1/station"))).toContain(
-      "goes to /v1/station, which isn't /v1/stations",
+    expect(checkCurl(doc, op("createBook"), create.replace("-X POST", "-X PUT"))).toContain("sends PUT, not POST");
+    expect(checkCurl(doc, op("createBook"), create.replace("/v1/books", "/v1/book"))).toContain(
+      "goes to /v1/book, which isn't /v1/books",
     );
   });
 
   it("refuses a sample that doesn't sign in, or sends no new Idempotency-Key", () => {
-    expect(checkCurl(doc, op("createStation"), create.replace("$SAGAMENTO_TOKEN", "abc"))).toContain("doesn't sign in with $SAGAMENTO_TOKEN");
-    expect(checkCurl(doc, op("createStation"), create.replace(/ \\\n {2}-H "Idempotency-Key[^\n]*/, ""))).toContain("sends no new Idempotency-Key");
+    expect(checkCurl(doc, op("createBook"), create.replace("$SAGAMENTO_TOKEN", "abc"))).toContain("doesn't sign in with $SAGAMENTO_TOKEN");
+    expect(checkCurl(doc, op("createBook"), create.replace(/ \\\n {2}-H "Idempotency-Key[^\n]*/, ""))).toContain("sends no new Idempotency-Key");
   });
 
   it("refuses a body the request schema doesn't allow", () => {
-    const broken = create.replace('"callLetters": "HRBFM"', '"callLetters": 7');
-    expect(checkCurl(doc, op("createStation"), broken)).toEqual([expect.stringMatching(/^its body isn't valid against the request schema: .*callLetters must be string/)]);
+    const broken = create.replace('"isbn": "9788700000011"', '"isbn": 7');
+    expect(checkCurl(doc, op("createBook"), broken)).toEqual([expect.stringMatching(/^its body isn't valid against the request schema: .*isbn must be string/)]);
   });
 });

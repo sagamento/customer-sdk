@@ -12,7 +12,7 @@ import { emitTypeScript, emitTypeScriptTypes } from "../src/emit-typescript.ts";
 import { dotted, resources, type Group } from "@sagamento/api-conventions";
 import { dataTypes } from "../src/types.ts";
 
-const stations = parse(readFileSync(new URL("./fixtures/stations.yaml", import.meta.url), "utf8")) as Document;
+const books = parse(readFileSync(new URL("./fixtures/libraries.yaml", import.meta.url), "utf8")) as Document;
 
 function spec(stack: string, document: Document): LiveSpec {
   return { stack, key: `${stack}.yaml`, sha256: "0".repeat(64), document };
@@ -70,26 +70,26 @@ describe("merge", () => {
 });
 
 describe("the resource shape", () => {
-  it("follows the URL for the stations spec", () => {
-    expect(shape(resources(openApi(merge([spec("stations", stations)]))))).toEqual([
-      "api.me.stations.list()",
-      "api.organizations.get(organizationId)",
-      "api.organizations.create()",
-      "api.organizations.update(organizationId)",
-      "api.organizations.allowedActions.get(organizationId)",
-      "api.organizations.stations.list(organizationId)",
-      "api.stations.get(stationId)",
-      "api.stations.create()",
-      "api.stations.update(stationId)",
-      "api.stations.allowedActions.get(stationId)",
+  it("follows the URL for the books spec", () => {
+    expect(shape(resources(openApi(merge([spec("books", books)]))))).toEqual([
+      "api.books.get(bookId)",
+      "api.books.create()",
+      "api.books.update(bookId)",
+      "api.books.allowedActions.get(bookId)",
+      "api.libraries.get(libraryId)",
+      "api.libraries.create()",
+      "api.libraries.update(libraryId)",
+      "api.libraries.allowedActions.get(libraryId)",
+      "api.libraries.books.list(libraryId)",
+      "api.me.books.list()",
     ]);
   });
 });
 
 describe("pointers", () => {
   it("reads the stack from the name", () => {
-    expect(pointer("/broadcast/platform-stations/v1/api-spec", JSON.stringify({ key: "k", sha256: "a".repeat(64) }))).toEqual({
-      stack: "platform-stations",
+    expect(pointer("/broadcast/example-library/v1/api-spec", JSON.stringify({ key: "k", sha256: "a".repeat(64) }))).toEqual({
+      stack: "example-library",
       key: "k",
       sha256: "a".repeat(64),
     });
@@ -126,28 +126,28 @@ describe("stamp", () => {
 });
 
 describe("the data types (platform-api api-0005)", () => {
-  const stationsDoc = merge([spec("stations", stations)]);
+  const booksDoc = merge([spec("books", books)]);
 
   it("are the specs' named schemas, and nothing the generators make", () => {
-    expect(dataTypes(stationsDoc)).toEqual([
-      "AllowedActions", "CallLetters", "Locale", "Name", "NewOrganization", "NewStation", "Organization",
-      "OrganizationChanges", "PostalAddress", "Problem", "ProblemField", "Station", "StationChanges",
-      "StationPage", "TimeZone", "Website",
+    expect(dataTypes(booksDoc)).toEqual([
+      "AllowedActions", "Book", "BookChanges", "BookPage", "Isbn", "Library", "LibraryChanges",
+      "Locale", "Name", "NewBook", "NewLibrary", "PostalAddress", "Problem", "ProblemField",
+      "TimeZone", "Website",
     ]);
   });
 
   it("type every TypeScript method by those names, never the generator's", () => {
-    const code = emitTypeScript(resources(openApi(stationsDoc)), stationsDoc);
-    expect(code).toContain("create(body: t.NewStation): Promise<t.Station>");
-    expect(code).toContain("list(organizationId: string, query?: { callLetters?: t.CallLetters }): AsyncGenerator<t.Station, void, undefined>");
+    const code = emitTypeScript(resources(openApi(booksDoc)), booksDoc);
+    expect(code).toContain("create(body: t.NewBook): Promise<t.Book>");
+    expect(code).toContain("list(libraryId: string, query?: { isbn?: t.Isbn }): AsyncGenerator<t.Book, void, undefined>");
     expect(code).not.toMatch(/t\.\w+(Data|Response|Responses|Error|Errors)\b/);
-    expect(emitTypeScriptTypes(stationsDoc)).toContain("  PostalAddress,\n  Problem,\n");
+    expect(emitTypeScriptTypes(booksDoc)).toContain("  PostalAddress,\n  Problem,\n");
   });
 
   it("export a Python model for each object type, and none for a plain alias", () => {
-    const models = emitPythonModels(stationsDoc);
+    const models = emitPythonModels(booksDoc);
     expect(models).toContain('"PostalAddress", "Problem"');
-    expect(models).not.toContain('"CallLetters"');
+    expect(models).not.toContain('"Isbn"');
   });
 
   it("stop on a body, response or page with no name", () => {
