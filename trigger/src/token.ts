@@ -1,4 +1,4 @@
-// token — prints an installation token of the App sagamento-sdk-release
+// token — prints an installation token of the release App sagamento-release
 // that may only write this repository's contents, for an hour (platform
 // ADR 0089 D3, D8).
 //

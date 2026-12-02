@@ -7,7 +7,7 @@
 // such a parameter (created, changed or deleted: an API that goes away
 // changes the SDK too) and puts the event on the trigger's queue (SQS).
 // Lambda hands this function one message at a time. It starts
-// release.yml on main as the App sagamento-sdk-release, and does nothing
+// release.yml on main as the release App sagamento-release, and does nothing
 // else: the release run reads every live spec itself, so the event only
 // says *when*, never *what*.
 //
