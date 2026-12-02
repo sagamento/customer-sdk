@@ -3,6 +3,11 @@
 //   assemble [--from <dir>]   every live spec → build/openapi.json, build/specs.json
 //                             (--from reads *.yaml in a folder, as if each were a pointer's document)
 //   resources                 build/openapi.json → the resource classes and data types for each language
+//   samples                   build/openapi.json → each operation's TypeScript and curl
+//                             samples (build/samples.json, build/samples/<language>/), the
+//                             curl ones checked against the spec here, and what
+//                             scripts/python_samples.py writes the Python ones from
+//                             (scripts/samples.sh runs both; platform-api api-0006 D5)
 //   release <commit>          the comparisons in build/ → build/release.json and notes.md;
 //                             prints the version, or nothing if nothing changed
 //   normalize <in> <out>      a document in the standard form the breaking-change guard
@@ -22,7 +27,8 @@ import { fromBytes, liveSpecs } from "./live-specs.ts";
 import { merge, openApi, stamp, UNRELEASED, type Document, type LiveSpec } from "./merge.ts";
 import { normalize } from "./normalize.ts";
 import { writeRelease } from "./release.ts";
-import { resources } from "@sagamento/api-conventions";
+import { checkCurl, samples, SampleError } from "./samples.ts";
+import { resources, type Group, type Operation } from "@sagamento/api-conventions";
 
 const ROOT = resolvePath(import.meta.dirname, "../..");
 const BUILD = join(ROOT, "build");
@@ -59,6 +65,27 @@ async function emitResources(): Promise<void> {
   console.log("wrote the resource classes and the data types");
 }
 
+async function emitSamples(): Promise<void> {
+  const merged = JSON.parse(await readFile(join(BUILD, "openapi.json"), "utf8")) as Document;
+  const { samples: all, python } = samples(merged);
+  const ops = new Map<string, Operation>();
+  const walk = (group: Group): void => {
+    for (const op of group.operations) ops.set(op.operationId, op);
+    group.children.forEach(walk);
+  };
+  walk(resources(openApi(merged)));
+  const problems = all.flatMap((s) => checkCurl(merged, ops.get(s.operationId)!, s.curl).map((p) => `${s.operationId} (curl): ${p}`));
+  if (problems.length > 0) throw new SampleError(`the samples break the spec:\n${problems.join("\n")}`);
+  const dir = join(BUILD, "samples");
+  for (const [language, extension] of [["typescript", "ts"], ["curl", "sh"]] as const) {
+    await mkdir(join(dir, language), { recursive: true });
+    for (const s of all) await writeFile(join(dir, language, `${s.operationId}.${extension}`), s[language]);
+  }
+  await writeFile(join(BUILD, "samples.json"), JSON.stringify(all, null, 2) + "\n");
+  await writeFile(join(BUILD, "samples.python.json"), JSON.stringify(python, null, 2) + "\n");
+  console.log(`wrote ${all.length} operations' TypeScript and curl samples; the curl ones keep the spec`);
+}
+
 async function stampFile(version: string, file: string): Promise<void> {
   const document = stamp(JSON.parse(await readFile(file, "utf8")) as Document, version);
   await writeFile(file, JSON.stringify(document, null, 2) + "\n");
@@ -70,12 +97,13 @@ const fromIndex = args.indexOf("--from");
 try {
   if (command === "assemble") await assemble(fromIndex >= 0 ? resolvePath(args[fromIndex + 1]) : undefined);
   else if (command === "resources") await emitResources();
+  else if (command === "samples") await emitSamples();
   else if (command === "normalize" && args[0] && args[1]) {
     const document = JSON.parse(await readFile(resolvePath(args[0]), "utf8")) as Document;
     await writeFile(resolvePath(args[1]), JSON.stringify(normalize(document), null, 2) + "\n");
   } else if (command === "stamp" && args[0] && args[1]) await stampFile(args[0], resolvePath(args[1]));
   else if (command === "release" && args[0]) process.stdout.write((await writeRelease(ROOT, args[0])) ?? "");
-  else throw new Error("usage: cli.ts assemble [--from <dir>] | resources | release <commit> | normalize <in> <out> | stamp <version> <file>");
+  else throw new Error("usage: cli.ts assemble [--from <dir>] | resources | samples | release <commit> | normalize <in> <out> | stamp <version> <file>");
 } catch (error) {
   console.error(error instanceof Error ? `${error.name}: ${error.message}` : error);
   process.exitCode = 1;

@@ -9,8 +9,10 @@
 #         before any release. Then the version the next release would get,
 #         by the same comparison release.yml makes, so a breaking change
 #         also fails here first.
-#   site  the developer site's tests; then the site built from the test
-#         fixture's packages, as release.yml builds it from a release's,
+#   site  the developer site's tests; then every sample compiled and
+#         type-checked against the test fixture's packages (platform-api
+#         api-0006 D5), and the site built from them, as release.yml builds
+#         it from a release's,
 #         and every page opened in Chromium under the live site's security
 #         policy (platform-api api-0004 D4).
 #   trigger  the release trigger's types and tests pass, and its zip builds
@@ -102,6 +104,10 @@ jobs:
           python -m build python --wheel --outdir build/release
           pip install build/release/sagamento-0.0.0-py3-none-any.whl
           echo '[{"version": "0.0.0", "published": "2026-01-01"}]' > build/releases.json
+      - name: Every sample, against the fixture's packages (platform-api api-0006 D5)
+        run: |
+          scripts/samples.sh
+          scripts/check-samples.sh build/release/sagamento-0.0.0.tgz build/release/sagamento-0.0.0-py3-none-any.whl
       - name: The site
         run: scripts/site.sh build/release 0.0.0 build/releases.json
       - name: Every page in Chromium, under the live site's security policy
@@ -151,6 +157,8 @@ jobs:
         run: |
           (cd typescript && npx tsc -p tsconfig.build.json)
           (cd python && PYTHONPATH=src python -c "import sagamento; print(sagamento.Sagamento)")
+      - name: Every live spec's samples, each body through the SDK's own types and the curl ones checked against the spec
+        run: scripts/samples.sh
       - name: What the next release would be
         env:
           GH_TOKEN: ${{ github.token }}
