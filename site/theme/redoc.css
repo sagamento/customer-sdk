@@ -1,18 +1,88 @@
-/* Redoc in the site's colours and type (api-0004 D3). Redoc keeps its own
-   layout; only its variables change, in its light and dark modes. */
+/* Redoc in the site's values (api-0004 D3). Redoc declares every variable
+   on :where(:root), which has no weight, and derives the rest from them
+   there (its Markdown text from --font-family-base, and so on). Setting the
+   base ones on :root points all of them at the site's (tokens.css), which
+   follow the reader's system like every other page. HTTP method badges
+   and syntax colours stay Redoc's: they carry meaning, not style. */
 
-#redoc .redoc.light {
-  --bg-color: #fbfaf8;
-  --text-color-primary: #1b1a19;
-  --color-primary-base: #c2410c;
-}
+:root {
+  --font-family-base: var(--sg-font);
+  --heading-font-family: var(--sg-font);
+  --sidebar-font-family: var(--sg-font);
+  --menu-item-font-family: var(--sg-font);
+  --panel-font-family: var(--sg-font);
+  --panel-heading-font-family: var(--sg-font);
+  --font-family-monospaced: var(--sg-font-mono);
+  --code-font-family: var(--sg-font-mono);
+  --code-block-font-family: var(--sg-font-mono);
+  --panel-samples-body-font-family: var(--sg-font-mono);
+  --panel-body-font-family: var(--sg-font-mono);
 
-#redoc .redoc.dark {
-  --bg-color: #141312;
-  --text-color-primary: #f1efec;
-  --color-primary-base: #fb923c;
-}
+  --font-size-base: var(--sg-size);
+  --font-size-sm: var(--sg-size-small);
+  --line-height-base: var(--sg-line);
+  --sidebar-font-size: var(--sg-size-small);
+  --menu-item-font-size: var(--sg-size-small);
+  --code-font-size: var(--sg-size-code);
+  --code-block-font-size: var(--sg-size-code);
+  --code-line-height: var(--sg-line-code);
+  --code-block-line-height: var(--sg-line-code);
+  --panel-samples-body-font-size: var(--sg-size-code);
+  --panel-body-font-size: var(--sg-size-code);
 
-#redoc .redoc {
-  --font-family-base: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --heading-font-weight: var(--sg-weight-heading);
+  --h1-font-weight: var(--sg-weight-heading);
+  --h4-font-weight: var(--sg-weight-heading);
+  --h1-font-size: var(--sg-h1);
+  --h2-font-size: var(--sg-h2);
+  --h3-font-size: var(--sg-h3);
+  --h4-font-size: var(--sg-h4);
+  --h1-line-height: var(--sg-line-heading);
+  --h2-line-height: var(--sg-line-heading);
+  --h3-line-height: var(--sg-line-heading);
+  --h4-line-height: var(--sg-line-heading);
+
+  --bg-color: var(--sg-bg);
+  --bg-color-raised: var(--sg-bg-raised);
+  --bg-color-tonal: var(--sg-bg-raised);
+  --bg-color-hover: var(--sg-hover);
+  --bg-color-active: var(--sg-highlight);
+  --layer-color: var(--sg-bg-raised);
+  --layer-color-hover: var(--sg-hover);
+  --text-color-primary: var(--sg-fg);
+  --text-color-secondary: var(--sg-muted);
+  --md-content-text-color: var(--sg-fg);
+  --text-color-description: var(--sg-muted);
+  --text-color-helper: var(--sg-muted);
+  --heading-text-color: var(--sg-fg);
+  --h1-text-color: var(--sg-fg);
+  --h2-text-color: var(--sg-fg);
+  --h3-text-color: var(--sg-fg);
+  --h4-text-color: var(--sg-fg);
+  --border-color-primary: var(--sg-rule);
+  --border-color-secondary: var(--sg-rule);
+
+  --color-primary-base: var(--sg-accent);
+  --link-color: var(--sg-accent);
+  --link-color-primary: var(--sg-accent);
+  --link-color-primary-hover: var(--sg-accent-hover);
+  --link-color-primary-pressed: var(--sg-accent-hover);
+  --link-color-visited: var(--sg-accent);
+
+  --sidebar-bg-color: var(--sg-bg-raised);
+  --sidebar-border-color: var(--sg-rule);
+  --sidebar-text-color: var(--sg-fg);
+  --menu-item-text-color: var(--sg-fg);
+  --menu-content-color: var(--sg-fg);
+  --menu-item-color-hover: var(--sg-fg);
+  --menu-item-bg-color-hover: var(--sg-hover);
+  --menu-item-color-active: var(--sg-fg);
+  --menu-item-bg-color-active: var(--sg-highlight);
+
+  --code-block-bg-color: var(--sg-bg-raised);
+  --code-block-text-color: var(--sg-fg);
+  --panel-bg-color: var(--sg-bg-raised);
+  --panel-samples-bg-color: var(--sg-bg-raised);
+  --panel-samples-body-bg-color: var(--sg-bg-raised);
+  --panel-samples-text-color: var(--sg-fg);
 }

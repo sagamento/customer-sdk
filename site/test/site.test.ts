@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -197,5 +197,29 @@ describe("typedocFilters", () => {
   it("leaves other files alone, and stops when TypeDoc changes", () => {
     expect(typedocFilters("assets/search.js", main)).toBe(main);
     expect(() => typedocFilters("assets/main.js", Buffer.from("var be=1;"))).toThrow("0 times");
+  });
+});
+
+describe("the site's stylesheets", () => {
+  const theme = join(import.meta.dirname, "..", "theme");
+  const sheets = readdirSync(theme, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"));
+  // A value of its own in any file but tokens.css: a colour, a font stack or a size of text.
+  const own = [
+    /#[0-9a-f]{3,8}\b/i,
+    /\b(?:rgb|rgba|hsl|hsla)\(/i,
+    /font-family:(?!\s*var\()/i,
+    /font-size:(?!\s*(?:var\(|inherit\b))/i,
+    /line-height:(?!\s*(?:var\(|inherit\b))/i,
+    /font-weight:(?!\s*var\()/i,
+  ];
+
+  it("has the one set of values, in tokens.css", () => {
+    expect(sheets).toContain("tokens.css");
+  });
+
+  it.each(sheets.filter((f) => f !== "tokens.css"))("%s uses only tokens.css's values", (file) => {
+    const css = readFileSync(join(theme, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const found = own.filter((pattern) => pattern.test(css)).map(String);
+    expect(found).toEqual([]);
   });
 });

@@ -1,18 +1,20 @@
 // The browser check (api-0004 D4): opens every page of build/site in
 // Chromium, under the site's own Content-Security-Policy, and fails if the
-// policy blocked anything, a page threw, a request failed, or a reference
-// didn't render.
+// policy blocked anything, a page threw, a request failed, a reference
+// didn't render, or a link leads nowhere. Then it measures one page of each
+// kind, light and dark, and fails if the references don't look like our own
+// pages (api-0004 D3): the values in theme/tokens.css are the only ones.
 //
 //   node site/src/check.ts <dir> <policy> <reference-pages-policy>
 //
 // The policies are the ones developer.sagamento.com serves (CI reads them
 // from the live site), so the check and production can't disagree.
 
-import { readdirSync } from "node:fs";
-import { sep } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
-import { serve, type Policies } from "./serve.ts";
+import { chromium, type Browser } from "playwright";
+import { REFERENCE_PAGES, serve, type Policies } from "./serve.ts";
 
 const PORT = 4387;
 
@@ -22,6 +24,7 @@ export async function check(dir: string, policies: Policies): Promise<string[]> 
   const problems: string[] = [];
   try {
     const context = await browser.newContext();
+    const links = new Map<string, string>();
     const pages = readdirSync(dir, { recursive: true, encoding: "utf8" })
       .filter((name) => name.endsWith(".html"))
       .map((name) => "/" + name.split(sep).join("/"))
@@ -52,13 +55,120 @@ export async function check(dir: string, policies: Policies): Promise<string[]> 
           .waitForFunction(() => document.querySelector("#redoc [data-component-name], #redoc input, #redoc [role='search']") !== null, null, { timeout: 15000 })
           .catch(() => found.push("Redoc didn't start"));
       }
+      // Not yet on the REST reference: Redoc's menu links carry addresses
+      // like /other/readstation, which only work through its own click
+      // handler (it goes to /reference/#/other/readstation). Fixed with the
+      // reference's routing; until then its links aren't checked.
+      const onPage = REFERENCE_PAGES.test(path) ? [] : await page.$$eval("a[href]", (as) => as.map((a) => (a as HTMLAnchorElement).href));
+      for (const href of onPage) {
+        const url = new URL(href);
+        if (url.origin === `http://127.0.0.1:${PORT}` && !links.has(url.pathname)) links.set(url.pathname, path);
+      }
       for (const problem of found) problems.push(`${path}: ${problem}`);
       await page.close();
     }
+    problems.push(...(await brokenLinks(dir, links)));
+    problems.push(...(await look(browser)));
     console.log(`checked ${pages.length} pages under: ${policies.site}\nreference pages under: ${policies.reference}`);
   } finally {
     await browser.close();
     server.close();
+  }
+  return problems;
+}
+
+/** Every link on the site leads to a page of this build; older releases live only on the site. */
+async function brokenLinks(dir: string, links: Map<string, string>): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [target, from] of links) {
+    const release = /^\/releases\/([^/]+)\//.exec(target)?.[1];
+    if (release && !existsSync(join(dir, "releases", release))) continue;
+    const response = await fetch(`http://127.0.0.1:${PORT}${target}`);
+    if (response.status !== 200) problems.push(`${from}: links to ${target}, which is ${response.status}`);
+  }
+  return problems;
+}
+
+// One page of each kind, and where its parts are. Our own pages are the
+// standard; a part the page no longer has means the tool changed its markup.
+type Part = "text" | "heading" | "subheading" | "code" | "link";
+const OURS = "our pages";
+const SAMPLES: Record<string, { path: string; parts: Partial<Record<Part, string>> }> = {
+  [OURS]: {
+    path: "/sdk/typescript/",
+    parts: {
+      text: "main > p:not(.release-note)",
+      heading: "main h1",
+      subheading: "main h2",
+      code: "main pre",
+      link: "main > p:not(.release-note) a",
+    },
+  },
+  "the REST reference (Redoc)": {
+    path: "/reference/",
+    parts: { text: "[data-component-name='Markdown/Markdown'] p", heading: "#redoc h1" },
+  },
+  "the TypeScript reference (TypeDoc)": {
+    path: "/sdk/typescript/api/classes/Sagamento.html",
+    parts: { text: ".tsd-typography p", heading: ".col-content h1", subheading: ".col-content h2", code: ".tsd-signature", link: ".col-content a" },
+  },
+  "the Python reference (pdoc)": {
+    path: "/sdk/python/api/sagamento.html",
+    parts: { text: "main.pdoc .docstring p", heading: "main.pdoc h1", code: "main.pdoc pre", link: "main.pdoc a" },
+  },
+};
+const TEXT = ["fontFamily", "fontSize", "lineHeight", "fontWeight", "color"];
+const MEASURED: Record<Part | "page", string[]> = {
+  page: ["backgroundColor"],
+  text: TEXT,
+  heading: TEXT,
+  subheading: TEXT,
+  code: ["fontFamily", "fontSize", "lineHeight", "color", "backgroundColor", "borderRadius"],
+  link: ["color"],
+};
+
+async function look(browser: Browser): Promise<string[]> {
+  const problems: string[] = [];
+  for (const colorScheme of ["light", "dark"] as const) {
+    const context = await browser.newContext({ colorScheme });
+    const measured: Record<string, Record<string, Record<string, string> | null>> = {};
+    for (const [kind, sample] of Object.entries(SAMPLES)) {
+      const page = await context.newPage();
+      await page.goto(`http://127.0.0.1:${PORT}${sample.path}`, { waitUntil: "load", timeout: 15000 });
+      const selectors = { page: "body", ...sample.parts };
+      if (sample.path === "/reference/") await page.waitForSelector(selectors.text!, { timeout: 15000 }).catch(() => undefined);
+      measured[kind] = await page.evaluate(
+        ({ selectors, props }) =>
+          Object.fromEntries(
+            Object.entries(selectors).map(([part, selector]) => {
+              const element = document.querySelector(selector);
+              if (!element) return [part, null];
+              const style = getComputedStyle(element) as unknown as Record<string, string>;
+              return [part, Object.fromEntries(props[part].map((prop) => [prop, style[prop]]))];
+            }),
+          ),
+        { selectors, props: MEASURED as Record<string, string[]> },
+      );
+      await page.close();
+    }
+    await context.close();
+
+    const ours = measured[OURS];
+    for (const [kind, parts] of Object.entries(measured)) {
+      for (const [part, values] of Object.entries(parts)) {
+        const selector = part === "page" ? "body" : SAMPLES[kind].parts[part as Part];
+        if (!values) {
+          problems.push(`${kind} has no ${part} at ${selector} (${SAMPLES[kind].path}): the tool changed its markup`);
+          continue;
+        }
+        for (const [prop, value] of Object.entries(values)) {
+          const standard = ours[part]?.[prop];
+          if (standard !== undefined && value !== standard) {
+            problems.push(`${colorScheme}: ${kind}'s ${part} ${prop} is ${value}, ${OURS}' is ${standard} (${SAMPLES[kind].path} ${selector})`);
+          }
+        }
+      }
+    }
   }
   return problems;
 }

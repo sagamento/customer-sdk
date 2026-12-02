@@ -61,12 +61,19 @@ export async function build(o: { raw: string; spec: string; version: string; rel
   };
 
   const theme = (file: string): string => readFileSync(join(SITE, "theme", file), "utf8");
+  // Every page loads tokens.css (the site's one set of design values) and
+  // type.css (its type) first, then its own layout or tool file.
   const urls = {
+    tokens: fileAsset(theme("tokens.css"), "css"),
+    type: fileAsset(theme("type.css"), "css"),
     css: fileAsset(theme("site.css"), "css"),
     bar: fileAsset(theme("bar.css"), "css"),
-    redocCss: fileAsset(theme("redoc.css"), "css"),
+    typedoc: fileAsset(theme("typedoc.css"), "css"),
+    pdoc: fileAsset(theme("pdoc.css"), "css"),
+    redoc: fileAsset(theme("redoc.css"), "css"),
     favicon: fileAsset(theme("favicon.svg"), "svg"),
   };
+  const links = (...hrefs: string[]): string => hrefs.map((href) => `<link rel="stylesheet" href="${href}">`).join("");
 
   const specText = readFileSync(o.spec, "utf8");
   const spec = JSON.parse(specText) as unknown;
@@ -101,7 +108,8 @@ export async function build(o: { raw: string; spec: string; version: string; rel
     rmSync(pages, { recursive: true });
 
     const bar = barHtml(o.version, tree);
-    const generated = { assets: assetsUrl, writeAsset, head: `<link rel="stylesheet" href="${urls.bar}">`, bodyStart: bar };
+    const generated = { assets: assetsUrl, writeAsset, bodyStart: bar };
+    const head = (tool: string): string => links(urls.tokens, urls.type, urls.bar, tool);
 
     // The REST reference: one page.
     const reference = rewriteRedocly(readFileSync(join(o.raw, "reference.html"), "utf8"), redoc.version, {
@@ -111,12 +119,12 @@ export async function build(o: { raw: string; spec: string; version: string; rel
     writePage(join(root, "reference/index.html"), reference, "reference/index.html", {
       ...generated,
       inlineStyles: true,
-      head: `${generated.head}<link rel="stylesheet" href="${urls.redocCss}"><link rel="icon" href="${urls.favicon}" type="image/svg+xml">`,
+      head: `${head(urls.redoc)}<link rel="icon" href="${urls.favicon}" type="image/svg+xml">`,
     });
 
     // The SDK references.
-    copyPages(join(o.raw, "typescript"), join(root, "sdk/typescript/api"), { ...generated, patch: typedocFilters });
-    copyPages(join(o.raw, "python"), join(root, "sdk/python/api"), generated);
+    copyPages(join(o.raw, "typescript"), join(root, "sdk/typescript/api"), { ...generated, head: head(urls.typedoc), patch: typedocFilters });
+    copyPages(join(o.raw, "python"), join(root, "sdk/python/api"), { ...generated, head: head(urls.pdoc) });
 
     writeFileSync(join(root, "openapi.yaml"), specYaml);
   }

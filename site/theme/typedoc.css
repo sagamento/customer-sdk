@@ -1,18 +1,69 @@
-/* TypeDoc in the site's colours (api-0004 D3), passed as its customCss.
-   TypeDoc keeps its own layout; only its colour variables change. */
+/* TypeDoc in the site's values (api-0004 D3). TypeDoc puts all of its own
+   styles in a cascade layer, so these unlayered rules win wherever they
+   meet. Its light and dark colours both point at the site's, which follow
+   the reader's system like every other page, so TypeDoc's own theme
+   switch is hidden. */
 
 :root {
-  --light-color-background: #fbfaf8;
-  --light-color-background-secondary: #f1eee9;
-  --light-color-text: #1b1a19;
-  --light-color-text-aside: #5d5a56;
-  --light-color-link: #c2410c;
-  --light-color-accent: #e4e0da;
+  --light-color-background: var(--sg-bg);
+  --light-color-background-secondary: var(--sg-bg-raised);
+  --light-color-background-active: var(--sg-hover);
+  --light-color-text: var(--sg-fg);
+  --light-color-contrast-text: var(--sg-fg);
+  --light-color-text-aside: var(--sg-muted);
+  --light-color-link: var(--sg-accent);
+  --light-color-accent: var(--sg-rule);
+  --light-color-active-menu-item: var(--sg-highlight);
+  --light-color-focus-outline: var(--sg-accent);
+  --light-color-scheme: light dark;
 
-  --dark-color-background: #141312;
-  --dark-color-background-secondary: #1f1d1b;
-  --dark-color-text: #f1efec;
-  --dark-color-text-aside: #a8a39c;
-  --dark-color-link: #fb923c;
-  --dark-color-accent: #2c2a28;
+  --dark-color-background: var(--sg-bg);
+  --dark-color-background-secondary: var(--sg-bg-raised);
+  --dark-color-background-active: var(--sg-hover);
+  --dark-color-text: var(--sg-fg);
+  --dark-color-contrast-text: var(--sg-fg);
+  --dark-color-text-aside: var(--sg-muted);
+  --dark-color-link: var(--sg-accent);
+  --dark-color-accent: var(--sg-rule);
+  --dark-color-active-menu-item: var(--sg-highlight);
+  --dark-color-focus-outline: var(--sg-accent);
+  --dark-color-scheme: light dark;
+}
+
+.tsd-theme-toggle {
+  display: none;
+}
+
+.tsd-typography,
+.tsd-typography p,
+.tsd-panel,
+.tsd-navigation,
+.tsd-page-navigation {
+  font-size: var(--sg-size);
+  line-height: var(--sg-line);
+}
+
+.tsd-navigation a,
+.tsd-page-navigation a,
+.site-menu a {
+  font-size: var(--sg-size-small);
+}
+
+code,
+pre,
+.tsd-signature,
+.tsd-signature-type,
+.tsd-kind-parameter {
+  font-family: var(--sg-font-mono);
+  font-size: var(--sg-size-code);
+}
+
+/* A signature is a code block, shaped like every other one (type.css). */
+pre,
+.tsd-signature {
+  background: var(--sg-bg-raised);
+  line-height: var(--sg-line-code);
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: var(--sg-radius);
 }

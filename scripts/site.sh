@@ -52,7 +52,6 @@ generators/node_modules/.bin/typedoc \
   --entryPoints "$raw/typescript-package/package/dist/index.d.ts" \
   --name "sagamento $version" \
   --readme none \
-  --customCss site/theme/typedoc.css \
   --githubPages false \
   --disableSources \
   --treatWarningsAsErrors false \
