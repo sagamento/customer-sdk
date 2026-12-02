@@ -124,12 +124,18 @@ const SAMPLES: Record<string, Sample> = {
     parts: { text: "[data-component-name='Markdown/Markdown'] p", heading: "#redoc h1" },
     tokens: { text: "#redoc .token.property", string: "#redoc .token.string:not(.property)", number: "#redoc .token.number" },
     tokensAt: async (page) => {
-      const operations = await page.$$eval("#redoc a[href^='#/']", (as) => [...new Set(as.map((a) => a.getAttribute("href")!).filter((href) => /^#\/[^/]+\/[^/]+$/.test(href)))]);
+      // The menu links each operation as #/<tag>/<operation> once Redoc has
+      // rewritten its links, or as /<tag>/<operation> where it hasn't
+      // (headless Chromium): either names the operation's view.
+      const operations = await page.$$eval("#redoc a[href]", (as) => [
+        ...new Set(as.map((a) => a.getAttribute("href")!.replace(/^#/, "")).filter((href) => /^\/[^/]+\/[^/]+$/.test(href))),
+      ]);
       const roles = Object.values(SAMPLES["the REST reference (Redoc)"]!.tokens);
       for (const operation of operations) {
-        await page.click(`#redoc a[href="${operation}"]`);
+        await page.goto(`http://127.0.0.1:${PORT}/reference/#${operation}`, { waitUntil: "load" });
+        await page.reload({ waitUntil: "load" });
         const shown = await page
-          .waitForFunction((selectors) => selectors.every((selector) => document.querySelector(selector) !== null), roles, { timeout: 3000 })
+          .waitForFunction((selectors) => selectors.every((selector) => document.querySelector(selector) !== null), roles, { timeout: 5000 })
           .then(() => true)
           .catch(() => false);
         if (shown) return;
