@@ -3,6 +3,7 @@
 // define differently stops the pipeline and names both.
 
 import { isDeepStrictEqual } from "node:util";
+import type { OpenApiDocument } from "@sagamento/api-conventions";
 
 /**
  * The merged document's version until a release stamps it (cli.ts stamp):
@@ -21,6 +22,27 @@ export function stamp(document: Document, version: string): Document {
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Document = { [key: string]: Json };
+
+/**
+ * The document as api-conventions reads it (its resource rule, its
+ * resolver), once it is known to be one: an OpenAPI version, a title and a
+ * version, and paths and components that are objects of objects.
+ */
+export function openApi(document: Document): OpenApiDocument {
+  const info = object(document.info);
+  if (typeof document.openapi !== "string") throw new MergeError("the document has no openapi version");
+  if (typeof info.title !== "string" || typeof info.version !== "string") throw new MergeError("the document's info has no title or version");
+  for (const section of ["paths", "components"] as const) {
+    const value = document[section];
+    if (value === undefined) continue;
+    if (!isObject(value) || !Object.values(value).every(isObject)) throw new MergeError(`the document's ${section} is not an object of objects`);
+  }
+  return document as OpenApiDocument;
+}
+
+function isObject(value: Json | undefined): value is { [key: string]: Json } {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 /** One stack's live spec, as its pointer names it. */
 export interface LiveSpec {

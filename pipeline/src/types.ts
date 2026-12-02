@@ -3,8 +3,8 @@
 // The SDKs export these names and type every method with them, so a
 // developer only ever sees what the specs call things.
 
-import { array, entries, object, type Document, type Json } from "./merge.ts";
-import { resolve, ResourceError, type Operation } from "./resources.ts";
+import { array, entries, object, openApi, type Document, type Json } from "./merge.ts";
+import { resolve, ResourceError, type Operation } from "@sagamento/api-conventions";
 
 const SCHEMA = "#/components/schemas/";
 
@@ -41,7 +41,7 @@ function successSchema(doc: Document, op: Operation): Json | undefined {
   const responses = object(operation(doc, op).responses);
   const code = Object.keys(responses).find((c) => /^2\d\d$/.test(c));
   if (!code) throw new ResourceError(`${where(op)}: it has no success response`);
-  const json = object(object(object(resolve(doc, responses[code])).content)["application/json"]);
+  const json = object(object(object(resolve(openApi(doc), responses[code])).content)["application/json"]);
   return "schema" in json ? json.schema : undefined;
 }
 
@@ -53,20 +53,20 @@ export function responseType(doc: Document, op: Operation): string | undefined {
 
 /** What a list yields one by one: its page's items. */
 export function itemType(doc: Document, op: Operation): string {
-  const page = object(resolve(doc, successSchema(doc, op)));
+  const page = object(resolve(openApi(doc), successSchema(doc, op)));
   return named(object(object(page.properties).items).items, op, "page's items");
 }
 
 /** What the call takes as its body. */
 export function bodyType(doc: Document, op: Operation): string {
-  const body = object(resolve(doc, operation(doc, op).requestBody));
+  const body = object(resolve(openApi(doc), operation(doc, op).requestBody));
   return named(object(object(body.content)["application/json"]).schema, op, "request body");
 }
 
 /** A query parameter's schema, from the path's or the operation's parameters. */
 export function querySchema(doc: Document, op: Operation, name: string): Json | undefined {
   const pathItem = object(object(doc.paths)[op.path]);
-  const params = [...array(pathItem.parameters), ...array(operation(doc, op).parameters)].map((p) => object(resolve(doc, p)));
+  const params = [...array(pathItem.parameters), ...array(operation(doc, op).parameters)].map((p) => object(resolve(openApi(doc), p)));
   const param = params.find((p) => p.in === "query" && p.name === name);
   if (!param) throw new ResourceError(`${where(op)}: query parameter ${name} is not declared`);
   return param.schema;

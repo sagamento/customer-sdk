@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      packages: read # @sagamento packages from GitHub Packages
       id-token: write # AWS and npm, by GitHub's sign-in
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -57,7 +58,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -70,6 +70,8 @@ jobs:
           role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-release
           aws-region: us-east-1
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm ci --prefix generators
       - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
 
@@ -150,6 +152,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      packages: read # @sagamento packages from GitHub Packages
       id-token: write # the release role, which signs as the App
     env:
       VERSION: ${{ needs.release.outputs.version }}
@@ -163,6 +166,8 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --workspace trigger --include-workspace-root=false
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-release
@@ -198,6 +203,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      packages: read # @sagamento packages from GitHub Packages
       id-token: write # the release role, which uploads the site
     env:
       GH_TOKEN: ${{ github.token }}
@@ -216,6 +222,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm ci --prefix generators
       - name: The release, and every release before it
         id: release

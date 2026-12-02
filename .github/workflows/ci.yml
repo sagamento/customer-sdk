@@ -31,6 +31,7 @@ on:
 
 permissions:
   contents: read
+  packages: read # @sagamento packages from GitHub Packages
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -52,6 +53,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm ci --prefix generators
       - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
       - name: The pipeline
@@ -83,6 +86,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm ci --prefix generators
       - run: pip install -r generators/requirements.txt
       - name: The site's own tests
@@ -115,6 +120,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      packages: read # @sagamento packages from GitHub Packages
       id-token: write # the read role, by GitHub's sign-in; no secret
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,6 +141,8 @@ jobs:
           role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-read
           aws-region: us-east-1
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm ci --prefix generators
       - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
       - name: Generate both SDKs from every live spec
@@ -173,6 +181,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci --workspace trigger --include-workspace-root=false
         working-directory: .
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm run typecheck
       - run: npm test
       - name: Build the zip twice; the bytes must be the same
@@ -191,6 +201,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+      packages: read # @sagamento packages from GitHub Packages
       id-token: write # cosign's keyless signature, and the publish role
     defaults:
       run:
@@ -206,6 +217,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci --workspace trigger --include-workspace-root=false
         working-directory: .
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - name: Build the zip again (the same bytes the tests passed)
         env:
           TESTED: ${{ needs.trigger.outputs.zip }}

@@ -4,7 +4,7 @@
 // types, never the generator's per-operation ones (platform-api api-0005).
 
 import { object, type Document, type Json } from "./merge.ts";
-import { camel, ResourceError, type Group, type Operation, type Parameter } from "./resources.ts";
+import { camel, ResourceError, type Group, type Operation, type Parameter } from "@sagamento/api-conventions";
 import { bodyType, dataTypes, itemType, querySchema, responseType, schemaName } from "./types.ts";
 
 /** types.gen.ts: the API's data types, the only types the package exports. */

@@ -4,7 +4,7 @@
 // spelling of the same words.
 
 import { entries, object, type Document } from "./merge.ts";
-import { snake, type Group, type Operation, type Parameter } from "./resources.ts";
+import { snake, type Group, type Operation, type Parameter } from "@sagamento/api-conventions";
 import { bodyType, dataTypes, itemType, responseType } from "./types.ts";
 
 type Mode = "sync" | "async";
