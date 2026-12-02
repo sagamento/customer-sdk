@@ -9,4 +9,4 @@ export * from "./resources.gen.js";
 export { SagamentoError, type FieldProblem } from "./error.js";
 export type { SagamentoOptions, Page } from "./core.js";
 export type { RetryPolicy } from "./retry.js";
-export type * from "./generated/types.gen.js";
+export type * from "./types.gen.js";

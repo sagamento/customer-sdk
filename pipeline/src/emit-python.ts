@@ -3,8 +3,9 @@
 // calls and models are openapi-python-client's; names use Python's own
 // spelling of the same words.
 
-import { object, type Document, type Json } from "./merge.ts";
-import { resolve, snake, type Group, type Operation, type Parameter } from "./resources.ts";
+import { entries, object, type Document } from "./merge.ts";
+import { snake, type Group, type Operation, type Parameter } from "./resources.ts";
+import { bodyType, dataTypes, itemType, responseType } from "./types.ts";
 
 type Mode = "sync" | "async";
 
@@ -12,7 +13,8 @@ export function emitPython(root: Group, doc: Document): string {
   const ops = collect(root);
   const models = new Set<string>();
   for (const op of ops) {
-    for (const name of [responseModel(doc, op), bodyModel(doc, op), itemModel(doc, op)]) if (name) models.add(name);
+    const names = [responseType(doc, op), op.body === "none" ? undefined : bodyType(doc, op), op.verb === "list" ? itemType(doc, op) : undefined];
+    for (const name of names) if (name) models.add(name);
   }
   const classes: string[] = [];
   for (const mode of ["sync", "async"] as const) {
@@ -97,14 +99,14 @@ function method(op: Operation, mode: Mode, doc: Document): string[] {
   const ids = op.pathParams.map((p) => `${snake(p.name)}: ${p.uuid ? "str | UUID" : "str"}`);
   const idArgs = op.pathParams.map((p) => (p.uuid ? `as_uuid(${snake(p.name)})` : snake(p.name)));
   const doc_ = op.summary ? [`        """${op.summary.replace(/"""/g, '\\"\\"\\"')}"""`] : [];
-  const response = responseModel(doc, op) ?? "Any";
+  const response = responseType(doc, op) ?? "None";
   const kw = (q: Parameter) => `${snake(q.name)}: ${q.uuid ? "str | UUID" : "str"}${q.required ? "" : " | Unset = UNSET"}`;
   const kwArg = (q: Parameter) => `${snake(q.name)}=${q.uuid ? `as_uuid(${snake(q.name)})` : snake(q.name)}`;
   const call = (extra: string[]) =>
     `self._core.call(${awaited}${fn}(${[...idArgs, "client=self._core.client", ...extra].join(", ")}))`;
 
   if (op.verb === "list") {
-    const item = itemModel(doc, op) ?? "Any";
+    const item = itemType(doc, op);
     const query = op.query.map(kw);
     const pass = op.query.map((q) => `${snake(q.name)}=${snake(q.name)}`);
     const star = (list: string[]) => (list.length ? ["*", ...list] : []);
@@ -130,10 +132,9 @@ function method(op: Operation, mode: Mode, doc: Document): string[] {
   const params = ["self", ...ids];
   const extra: string[] = [];
   if (op.body !== "none") {
-    const model_ = bodyModel(doc, op);
-    const type = model_ ? `${model_} | dict[str, Any]` : "Any";
-    params.push(`body: ${type}${op.body === "optional" ? " | Unset = UNSET" : ""}`);
-    extra.push(model_ ? `body=model(${model_}, body)` : "body=body");
+    const model_ = bodyType(doc, op);
+    params.push(`body: ${model_} | dict[str, Any]${op.body === "optional" ? " | Unset = UNSET" : ""}`);
+    extra.push(`body=model(${model_}, body)`);
   }
   if (op.query.length) {
     params.push("*", ...op.query.map(kw));
@@ -143,40 +144,30 @@ function method(op: Operation, mode: Mode, doc: Document): string[] {
   return ["", `    ${def} ${op.verb}(${params.join(", ")}) -> ${response}:`, ...doc_, `        return ${call(extra)}`];
 }
 
-// The model class openapi-python-client makes for a named schema, or none
-// for an inline one (then the method says Any).
-function refName(value: Json | undefined): string | undefined {
-  const ref = object(value).$ref;
-  return typeof ref === "string" && ref.startsWith("#/components/schemas/") ? pascal(ref.slice(21)) : undefined;
-}
-
-function successSchema(doc: Document, op: Operation): Json | undefined {
-  const pathItem = object(object(doc.paths)[op.path]);
-  const responses = object(object(pathItem[op.method]).responses);
-  const code = Object.keys(responses).find((c) => /^2\d\d$/.test(c));
-  if (!code) return undefined;
-  const response = object(resolve(doc, responses[code]));
-  return object(object(response.content)["application/json"]).schema;
-}
-
-function responseModel(doc: Document, op: Operation): string | undefined {
-  return refName(successSchema(doc, op));
-}
-
-function itemModel(doc: Document, op: Operation): string | undefined {
-  if (op.verb !== "list") return undefined;
-  const page = object(resolve(doc, successSchema(doc, op)));
-  return refName(object(object(page.properties).items).items);
-}
-
-function bodyModel(doc: Document, op: Operation): string | undefined {
-  const pathItem = object(object(doc.paths)[op.path]);
-  const body = object(resolve(doc, object(pathItem[op.method]).requestBody));
-  return refName(object(object(body.content)["application/json"]).schema);
-}
-
 function last(group: Group): string {
   return group.segments[group.segments.length - 1];
+}
+
+/**
+ * models.py: the API's data types (platform-api api-0005). openapi-python-client
+ * makes a class for each object and enum schema, under its own name; a plain
+ * alias (a string with a pattern) has none, since Python takes its value as is.
+ */
+export function emitPythonModels(doc: Document): string {
+  const schemas = Object.fromEntries(entries(object(doc.components).schemas));
+  const names = dataTypes(doc).filter((name) => {
+    const s = object(schemas[name]);
+    return s.type === "object" || "properties" in s || Array.isArray(s.enum);
+  });
+  return [
+    "# Generated by platform-sdk's pipeline from the live specs. Don't edit.",
+    '"""The API\'s types, for type hints (`from sagamento.models import Station`)."""',
+    "",
+    ...(names.length ? [`from ._generated.models import ${names.join(", ")}`] : []),
+    "",
+    `__all__ = [${names.map((n) => JSON.stringify(n)).join(", ")}]`,
+    "",
+  ].join("\n");
 }
 
 function pascal(name: string): string {
