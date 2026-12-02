@@ -6,7 +6,9 @@
 # repository's main changes. Runs one at a time; each run reads every live
 # spec, so the last is always right.
 #
-#   1. Both SDKs from every live spec, tested as in ci.yml.
+#   1. The code tested as in ci.yml: the pipeline, and both SDKs generated
+#      from the test fixture and tested against a fake API. Then both SDKs
+#      from every live spec, which must type-check and import.
 #   2. Every operation's sample in every language, from the teams'
 #      examples (platform-api api-0006 D5), the curl ones checked against
 #      the spec.
@@ -81,13 +83,17 @@ jobs:
       - run: npm ci --prefix generators
       - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
 
-      - name: Both SDKs from every live spec
-        run: scripts/generate.sh
-      - name: Tests
+      - name: Tests, with both SDKs from the test fixture
         run: |
-          (cd pipeline && npx vitest run)
+          (cd pipeline && npx tsc -p tsconfig.json && npx vitest run)
+          scripts/generate.sh --from pipeline/test/fixtures
           (cd typescript && npx tsc -p tsconfig.json && npx vitest run)
           (cd python && PYTHONPATH=src python -m pytest -q tests)
+      - name: Both SDKs from every live spec
+        run: |
+          scripts/generate.sh
+          (cd typescript && npx tsc -p tsconfig.build.json --noEmit)
+          (cd python && PYTHONPATH=src python -c "import sagamento")
 
       - name: Every sample, from the teams' examples (platform-api api-0006 D5)
         run: scripts/samples.sh
