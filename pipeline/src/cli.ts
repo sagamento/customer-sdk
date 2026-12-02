@@ -2,7 +2,7 @@
 //
 //   assemble [--from <dir>]   every live spec → build/openapi.json, build/specs.json
 //                             (--from reads *.yaml in a folder, as if each were a pointer's document)
-//   resources                 build/openapi.json → the resource classes for each language
+//   resources                 build/openapi.json → the resource classes and data types for each language
 //   release <commit>          the comparisons in build/ → build/release.json and notes.md;
 //                             prints the version, or nothing if nothing changed
 //   normalize <in> <out>      a document in the standard form the breaking-change guard
@@ -16,8 +16,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve as resolvePath } from "node:path";
-import { emitPython } from "./emit-python.ts";
-import { emitTypeScript } from "./emit-typescript.ts";
+import { emitPython, emitPythonModels } from "./emit-python.ts";
+import { emitTypeScript, emitTypeScriptTypes } from "./emit-typescript.ts";
 import { fromBytes, liveSpecs } from "./live-specs.ts";
 import { merge, stamp, UNRELEASED, type Document, type LiveSpec } from "./merge.ts";
 import { normalize } from "./normalize.ts";
@@ -52,9 +52,11 @@ async function fromFolder(dir: string): Promise<LiveSpec[]> {
 async function emitResources(): Promise<void> {
   const merged = JSON.parse(await readFile(join(BUILD, "openapi.json"), "utf8")) as Document;
   const root = resources(merged);
-  await writeFile(join(ROOT, "typescript/src/resources.gen.ts"), emitTypeScript(root));
+  await writeFile(join(ROOT, "typescript/src/resources.gen.ts"), emitTypeScript(root, merged));
+  await writeFile(join(ROOT, "typescript/src/types.gen.ts"), emitTypeScriptTypes(merged));
   await writeFile(join(ROOT, "python/src/sagamento/resources.py"), emitPython(root, merged));
-  console.log("wrote the resource classes");
+  await writeFile(join(ROOT, "python/src/sagamento/models.py"), emitPythonModels(merged));
+  console.log("wrote the resource classes and the data types");
 }
 
 async function stampFile(version: string, file: string): Promise<void> {

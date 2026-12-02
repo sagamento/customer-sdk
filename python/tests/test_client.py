@@ -150,3 +150,14 @@ def test_async_client_pages_and_retries() -> None:
 
     assert asyncio.run(run()) == 1
     assert len(fake.seen) == 2
+
+
+def test_models_are_only_the_apis_data_types() -> None:
+    """platform-api api-0005: every exported model is a schema the specs name,
+    never one the generator makes for its own wiring."""
+    import sagamento.models as models
+
+    for name in models.__all__:
+        assert getattr(models, name).__module__.startswith("sagamento._generated.models.")
+    assert "Station" in models.__all__
+    assert not [n for n in models.__all__ if n.endswith(("Response", "Data")) or "Type" in n or n[-1].isdigit()]

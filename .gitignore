@@ -4,8 +4,10 @@ dist/
 # Generated from the live specs on every run (platform ADR 0089 D7):
 typescript/src/generated/
 typescript/src/resources.gen.ts
+typescript/src/types.gen.ts
 python/src/sagamento/_generated/
 python/src/sagamento/resources.py
+python/src/sagamento/models.py
 __pycache__/
 *.egg-info/
 .venv/

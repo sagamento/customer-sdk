@@ -6,7 +6,10 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { fromBytes, pointer } from "../src/live-specs.ts";
 import { merge, stamp, UNRELEASED, type Document, type LiveSpec } from "../src/merge.ts";
+import { emitPythonModels } from "../src/emit-python.ts";
+import { emitTypeScript, emitTypeScriptTypes } from "../src/emit-typescript.ts";
 import { dotted, resources, type Group } from "../src/resources.ts";
+import { dataTypes } from "../src/types.ts";
 
 const stations = parse(readFileSync(new URL("./fixtures/stations.yaml", import.meta.url), "utf8")) as Document;
 
@@ -145,5 +148,41 @@ describe("stamp", () => {
   it("refuses what isn't a version", () => {
     expect(() => stamp(document, "v0.2.0")).toThrow("not a version");
     expect(() => stamp(document, "1.2")).toThrow("not a version");
+  });
+});
+
+describe("the data types (platform-api api-0005)", () => {
+  const stationsDoc = merge([spec("stations", stations)]);
+
+  it("are the specs' named schemas, and nothing the generators make", () => {
+    expect(dataTypes(stationsDoc)).toEqual([
+      "AllowedActions", "CallLetters", "Name", "NewOrganization", "NewStation", "Organization",
+      "OrganizationChanges", "PostalAddress", "Station", "StationChanges", "StationPage", "Website",
+    ]);
+  });
+
+  it("type every TypeScript method by those names, never the generator's", () => {
+    const code = emitTypeScript(resources(stationsDoc), stationsDoc);
+    expect(code).toContain("create(body: t.NewStation): Promise<t.Station>");
+    expect(code).toContain("list(organizationId: string, query?: { callLetters?: t.CallLetters }): AsyncGenerator<t.Station, void, undefined>");
+    expect(code).not.toMatch(/t\.\w+(Data|Response|Responses|Error|Errors)\b/);
+    expect(emitTypeScriptTypes(stationsDoc)).toContain("  PostalAddress,\n  Station,\n");
+  });
+
+  it("export a Python model for each object type, and none for a plain alias", () => {
+    const models = emitPythonModels(stationsDoc);
+    expect(models).toContain('"PostalAddress", "Station"');
+    expect(models).not.toContain('"CallLetters"');
+  });
+
+  it("stop on a body, response or page with no name", () => {
+    const inline = minimal({ "/v1/a": { post: { operationId: "createA", requestBody: { content: { "application/json": { schema: { type: "object" } } } }, responses: ok({ $ref: "#/components/schemas/A" }) } } }, { schemas: { A: { type: "object" } } });
+    expect(() => emitTypeScript(resources(inline), inline)).toThrow("POST /v1/a: its request body must be a named schema");
+    const answer = minimal({ "/v1/a/{aId}": { get: { operationId: "getA", parameters: [id("aId")], responses: ok({ type: "object" }) } } });
+    expect(() => emitTypeScript(resources(answer), answer)).toThrow("GET /v1/a/{aId}: its response must be a named schema");
+  });
+
+  it("stop on a schema name that isn't PascalCase", () => {
+    expect(() => dataTypes(minimal({}, { schemas: { "postal-address": { type: "object" } } }))).toThrow("a type's name is PascalCase");
   });
 });

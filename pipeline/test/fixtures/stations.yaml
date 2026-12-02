@@ -209,10 +209,10 @@ components:
 
   schemas:
     CallLetters: { type: string, pattern: "^[A-Z0-9]{1,8}$" }
-    Website: { type: [string, "null"], format: uri, maxLength: 2000 }
+    Website: { type: string, format: uri, maxLength: 2000 }
     PostalAddress:
       description: schema.org PostalAddress; addressCountry is ISO 3166-1 alpha-2.
-      type: [object, "null"]
+      type: object
       additionalProperties: false
       properties:
         streetAddress: { type: string, maxLength: 200 }
@@ -228,23 +228,23 @@ components:
       required: [name]
       properties:
         name: { $ref: "#/components/schemas/Name" }
-        website: { $ref: "#/components/schemas/Website" }
-        address: { $ref: "#/components/schemas/PostalAddress" }
+        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
+        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
     OrganizationChanges:
       type: object
       additionalProperties: false
       properties:
         name: { $ref: "#/components/schemas/Name" }
-        website: { $ref: "#/components/schemas/Website" }
-        address: { $ref: "#/components/schemas/PostalAddress" }
+        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
+        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
     Organization:
       type: object
       required: [id, name, website, address, version, createdAtMs, updatedAtMs]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/Name" }
-        website: { $ref: "#/components/schemas/Website" }
-        address: { $ref: "#/components/schemas/PostalAddress" }
+        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
+        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
         version: { type: integer, minimum: 1 }
         createdAtMs: { type: integer }
         updatedAtMs: { type: integer }
@@ -257,8 +257,8 @@ components:
         organizationId: { type: string, format: uuid }
         callLetters: { $ref: "#/components/schemas/CallLetters" }
         name: { $ref: "#/components/schemas/Name" }
-        website: { $ref: "#/components/schemas/Website" }
-        address: { $ref: "#/components/schemas/PostalAddress" }
+        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
+        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
         timeZone: { type: string, description: "An IANA time zone, such as Europe/Copenhagen." }
         locale: { type: string, description: "A canonical BCP 47 tag, such as da-DK." }
     StationChanges:
@@ -267,8 +267,8 @@ components:
       properties:
         callLetters: { $ref: "#/components/schemas/CallLetters" }
         name: { $ref: "#/components/schemas/Name" }
-        website: { $ref: "#/components/schemas/Website" }
-        address: { $ref: "#/components/schemas/PostalAddress" }
+        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
+        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
         timeZone: { type: string }
         locale: { type: string }
     Station:
@@ -279,8 +279,8 @@ components:
         organizationId: { type: string, format: uuid }
         callLetters: { $ref: "#/components/schemas/CallLetters" }
         name: { $ref: "#/components/schemas/Name" }
-        website: { $ref: "#/components/schemas/Website" }
-        address: { $ref: "#/components/schemas/PostalAddress" }
+        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
+        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
         timeZone: { type: string }
         locale: { type: string }
         version: { type: integer, minimum: 1 }
