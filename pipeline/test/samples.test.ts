@@ -27,8 +27,19 @@ describe("the samples", () => {
   it("read the token from SAGAMENTO_TOKEN in every language", () => {
     for (const s of all) {
       expect(s.typescript).toContain("new Sagamento({ token: process.env.SAGAMENTO_TOKEN! })");
+      expect(s.javascript).toContain("new Sagamento({ token: process.env.SAGAMENTO_TOKEN })");
       expect(s.curl).toContain('-H "Authorization: Bearer $SAGAMENTO_TOKEN"');
     }
+  });
+
+  it("name the SDK's types in TypeScript, and none in JavaScript", () => {
+    const s = sample("updateLibrary");
+    expect(s.typescript).toContain('import { Sagamento, type Library, type LibraryChanges } from "sagamento";');
+    expect(s.typescript).toMatch(/\nconst libraryChanges: LibraryChanges = \{\n  name: "Harbour Library North",\n\};\n/);
+    expect(s.typescript).toMatch(/const library: Library = await api\.libraries\.update\("[^"]+", libraryChanges\);/);
+    expect(s.javascript).toContain('import { Sagamento } from "sagamento";');
+    expect(s.javascript).toMatch(/const library = await api\.libraries\.update\("[^"]+", \{\n  name: "Harbour Library North",\n\}\);/);
+    for (const x of all) expect(x.javascript).not.toMatch(/\btype |: [A-Z]\w* =|TOKEN!/);
   });
 
   it("walk every result of a list, and leave the paging to the SDK", () => {

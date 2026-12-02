@@ -3,17 +3,20 @@
 // exampleRequest: exactly what each service's own test sends (ADR 0093 D11).
 // Each language only writes that request down:
 //
-//   TypeScript and Python   the resource-style call (api-0001), with the
-//                           token read from SAGAMENTO_TOKEN; a list walks every
-//                           result, the SDK fetching the pages
+//   TypeScript, JavaScript  the resource-style call (api-0001), with the
+//   and Python              token read from SAGAMENTO_TOKEN; a list walks every
+//                           result, the SDK fetching the pages. TypeScript
+//                           names the SDK's types it uses, as Python does;
+//                           JavaScript is the same call without them
 //   curl                    the HTTP request, the first page for a list
 //
 // The Python is written by scripts/python_samples.py from the call described
 // here (PythonCall): its body becomes the SDK's typed class through that
 // class's own from_dict, so the Python generator's naming is never repeated.
 //
-// The checks (scripts/check-samples.sh) compile the TypeScript against the
-// package being released, type-check the Python against its wheel, and
+// The checks (scripts/check-samples.sh) compile the TypeScript and check the
+// JavaScript (tsc's checkJs) against the package being released, type-check
+// the Python against its wheel, and
 // check the curl here against the spec (checkCurl). A failure names the
 // operation and the language, and stops the release.
 
@@ -35,12 +38,13 @@ import { bodyType, itemType, responseType } from "./types.ts";
 export const SERVER = "https://api.sagamento.com";
 export const TOKEN = "SAGAMENTO_TOKEN";
 
-export type Language = "typescript" | "python" | "curl";
-export const LANGUAGES: readonly Language[] = ["typescript", "python", "curl"];
+export type Language = "typescript" | "javascript" | "python" | "curl";
+export const LANGUAGES: readonly Language[] = ["typescript", "javascript", "python", "curl"];
 
 export interface Sample {
   operationId: string;
   typescript: string;
+  javascript: string;
   /** Written by scripts/python_samples.py from `pythonCall`. */
   python: string;
   curl: string;
@@ -80,7 +84,8 @@ export function samples(doc: Document): { samples: Sample[]; python: PythonCall[
       const response = exampleResponse(api, op.path, op.method);
       out.push({
         operationId: op.operationId,
-        typescript: typescript(doc, group, op, request),
+        typescript: typescript(doc, group, op, request, true),
+        javascript: typescript(doc, group, op, request, false),
         python: "",
         curl: curl(op, request),
         response: { status: response.status, body: response.body },
@@ -106,19 +111,33 @@ function variable(type: string): string {
   return type.charAt(0).toLowerCase() + type.slice(1);
 }
 
-function typescript(doc: Document, group: Group, op: Operation, request: ExampleRequest): string {
+/** The call in TypeScript, naming the SDK's types it uses (`typed`), or in JavaScript, without them. */
+function typescript(doc: Document, group: Group, op: Operation, request: ExampleRequest, typed: boolean): string {
   const { path, query, body } = call(op, request);
+  const result = op.verb === "list" ? undefined : responseType(doc, op);
+  const input = body === undefined ? undefined : bodyType(doc, op);
+  const types = typed ? [...new Set([input, result].filter((t): t is string => t !== undefined))].sort() : [];
+  const names = ["Sagamento", ...types.map((t) => `type ${t}`)].join(", ");
+  const head = `import { ${names} } from "sagamento";\n\nconst api = new Sagamento({ token: process.env.${TOKEN}${typed ? "!" : ""} });\n`;
+
   const args = [...path.map((v) => JSON.stringify(v))];
   if (query.length > 0) args.push(tsLiteral(Object.fromEntries(query), 0));
-  if (body !== undefined) args.push(tsLiteral(body, 0));
+  let setup = "";
+  if (body !== undefined) {
+    if (typed) {
+      // The body in a variable of its type, so the sample names it.
+      const name = variable(input!) === variable(result ?? "") ? `${variable(input!)}Body` : variable(input!);
+      setup = `\nconst ${name}: ${input} = ${tsLiteral(body, 0)};\n`;
+      args.push(name);
+    } else args.push(tsLiteral(body, 0));
+  }
   const method = `${dotted(group)}.${op.verb}(${args.join(", ")})`;
-  const head = `import { Sagamento } from "sagamento";\n\nconst api = new Sagamento({ token: process.env.${TOKEN}! });\n`;
   if (op.verb === "list") {
     const item = variable(itemType(doc, op));
     return `${head}\nfor await (const ${item} of ${method}) {\n  console.log(${item});\n}\n`;
   }
-  const type = responseType(doc, op);
-  return type === undefined ? `${head}\nawait ${method};\n` : `${head}\nconst ${variable(type)} = await ${method};\n`;
+  if (result === undefined) return `${head}${setup}\nawait ${method};\n`;
+  return `${head}${setup}\nconst ${variable(result)}${typed ? `: ${result}` : ""} = await ${method};\n`;
 }
 
 function pythonCall(doc: Document, group: Group, op: Operation, request: ExampleRequest): PythonCall {
