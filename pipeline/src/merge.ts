@@ -1,9 +1,15 @@
 // Merges every live spec into the one public document (platform ADR 0089
 // D2, D11). Nothing is renamed: a path or a component name that two specs
 // define differently stops the pipeline and names both.
+//
+// The shared types, parameters, pages and problem examples are
+// @sagamento/api-conventions', defined once there and owned by Public API &
+// SDK (ADR 0093 D4), not by any service. A service's document carries the
+// ones its build added; the merge leaves them out and adds the ones the
+// merged document uses from the api-conventions this SDK is built with.
 
 import { isDeepStrictEqual } from "node:util";
-import type { OpenApiDocument } from "@sagamento/api-conventions";
+import { isSharedName, requiredComponents, type OpenApiDocument } from "@sagamento/api-conventions";
 
 /**
  * The merged document's version until a release stamps it (cli.ts stamp):
@@ -80,8 +86,11 @@ export function merge(specs: readonly LiveSpec[]): Document {
       paths[path] = item;
     }
     const docComponents = object(doc.components);
+    const ownSchemas = object(docComponents.schemas);
     for (const section of COMPONENT_SECTIONS) {
       for (const [name, value] of entries(docComponents[section])) {
+        const page = section === "schemas" && name.endsWith("Page") && Object.hasOwn(ownSchemas, name.slice(0, -4));
+        if (isSharedName(section, name) || page) continue; // api-conventions', added below
         const id = `${section}/${name}`;
         const target = (components[section] ??= {});
         if (name in target) {
@@ -104,6 +113,12 @@ export function merge(specs: readonly LiveSpec[]): Document {
       }
       tags.set(name, tag);
     }
+  }
+
+  // api-conventions' parts the merged document uses, from this SDK's version.
+  const shared = requiredComponents({ paths, components } as never);
+  for (const [section, named] of Object.entries(shared)) {
+    if (Object.keys(named).length > 0) components[section] = { ...(components[section] ?? {}), ...(named as Record<string, Json>) };
   }
 
   const merged: Document = {
