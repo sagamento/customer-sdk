@@ -10,12 +10,13 @@
 //   build/surface/python.txt           python-surface.py, last release → this one
 //   build/commits.txt                  commit subjects since the last release
 //   build/specs.json                   the live specs this run built from
+//   build/samples.json                 every operation's samples (scripts/samples.sh)
 // Writes build/release.json and build/notes.md, and prints the version, or
 // nothing when nothing changed.
 
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { largest, nextVersion, pythonKind, reportKind, specKind, type Kind, type OasdiffChange } from "./version.ts";
 
@@ -23,7 +24,11 @@ export interface ReleaseRecord {
   version: string;
   commit: string;
   specs: { stack: string; key: string; sha256: string }[];
-  /** sha256 over both packages' files, so a change to the code alone is a patch. */
+  /**
+   * sha256 over both packages' files and the samples, so a change to the
+   * code or to a sample alone is a patch: the site shows only what was
+   * released, so a sample reaches it only in a release (platform-api api-0006 D5).
+   */
   content: string;
   kinds: { spec: Kind; typescript: Kind; python: Kind; content: Kind };
 }
@@ -31,7 +36,7 @@ export interface ReleaseRecord {
 export async function decide(root: string, commit: string): Promise<ReleaseRecord | undefined> {
   const build = join(root, "build");
   const read = (path: string) => readFile(join(build, path), "utf8");
-  const content = await contentHash([join(root, "typescript/dist"), join(root, "python/src/sagamento")], root);
+  const content = await contentHash([join(root, "typescript/dist"), join(root, "python/src/sagamento"), join(build, "samples.json")], root);
   const specs = JSON.parse(await read("specs.json")) as ReleaseRecord["specs"];
 
   if (!existsSync(join(build, "previous/release.json"))) {
@@ -70,7 +75,8 @@ export async function notes(root: string, record: ReleaseRecord): Promise<string
   ].join("\n");
 }
 
-async function contentHash(dirs: string[], root: string): Promise<string> {
+/** sha256 over every file in `paths`, each a folder or a file, by its path from `root` and its bytes. */
+async function contentHash(paths: string[], root: string): Promise<string> {
   const hash = createHash("sha256");
   const files: string[] = [];
   const walk = async (dir: string): Promise<void> => {
@@ -81,7 +87,10 @@ async function contentHash(dirs: string[], root: string): Promise<string> {
       else files.push(path);
     }
   };
-  for (const dir of dirs) await walk(dir);
+  for (const path of paths) {
+    if ((await stat(path)).isDirectory()) await walk(path);
+    else files.push(path);
+  }
   for (const file of files.map((f) => relative(root, f)).sort()) {
     hash.update(file).update("\0").update(await readFile(join(root, file))).update("\0");
   }
