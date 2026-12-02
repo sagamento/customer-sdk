@@ -4,7 +4,7 @@
 #   - this run's TypeScript surface (api-extractor) and the built package;
 #   - the last release's record, spec, TypeScript surface and Python wheel,
 #     from its GitHub release;
-#   - the spec diff (oasdiff), the Python surface diff (griffe), and the
+#   - the spec diff (oasdiff, over both documents in one standard form), the Python surface diff (griffe), and the
 #     commit subjects since then.
 # Before the first release there is no last release, and only this run's
 # files are written.
@@ -34,7 +34,11 @@ python -m zipfile -e build/previous/sagamento-*.whl build/previous/python
 # yet (it is what this comparison works out). Compare them without it.
 cp build/previous/openapi.json build/previous/openapi.unstamped.json
 node pipeline/src/cli.ts stamp 0.0.0 build/previous/openapi.unstamped.json
-docker run --rm -v "$PWD/build:/b:ro" "$OASDIFF" changelog /b/previous/openapi.unstamped.json /b/openapi.json -f json > build/oasdiff-changelog.json
-docker run --rm -v "$PWD/build:/b:ro" "$OASDIFF" diff /b/previous/openapi.unstamped.json /b/openapi.json -f json > build/oasdiff-diff.json
+# Both in one standard form first, so a spec rewritten without changing
+# what it accepts or answers compares as unchanged (pipeline/src/normalize.ts).
+node pipeline/src/cli.ts normalize build/previous/openapi.unstamped.json build/previous/openapi.normal.json
+node pipeline/src/cli.ts normalize build/openapi.json build/openapi.normal.json
+docker run --rm -v "$PWD/build:/b:ro" "$OASDIFF" changelog /b/previous/openapi.normal.json /b/openapi.normal.json -f json > build/oasdiff-changelog.json
+docker run --rm -v "$PWD/build:/b:ro" "$OASDIFF" diff /b/previous/openapi.normal.json /b/openapi.normal.json -f json > build/oasdiff-diff.json
 python scripts/python-surface.py build/previous/python python/src > build/surface/python.txt
 git log --format=%s "$tag..HEAD" > build/commits.txt
