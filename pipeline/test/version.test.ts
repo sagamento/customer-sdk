@@ -43,7 +43,7 @@ describe("the spec diff", () => {
 });
 
 describe("the TypeScript surface", () => {
-  const report = "## API Report\n\n// @public\nexport type Station = {\n    id: string;\n};\n";
+  const report = "## API Report\n\n// @public\nexport type Book = {\n    id: string;\n};\n";
 
   it("is none when only comments change", () => {
     expect(reportKind(report, report.replace("// @public", "// @public (undocumented)"))).toBe("none");

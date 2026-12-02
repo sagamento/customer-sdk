@@ -12,15 +12,15 @@ import pytest
 
 from sagamento import AsyncSagamento, RetryPolicy, SagamentoError, Sagamento
 
-STATION = "0190a0b0-0000-7000-8000-000000000001"
+BOOK = "0190a0b0-0000-7000-8000-000000000001"
 ORG = "0190a0b0-0000-7000-8000-0000000000aa"
 NO_WAIT = RetryPolicy(base_delay=0, max_delay=0)
 
-STATION_BODY = {
-    "id": STATION,
-    "organizationId": ORG,
-    "callLetters": "CPHFM",
-    "name": "CPH FM",
+BOOK_BODY = {
+    "id": BOOK,
+    "libraryId": ORG,
+    "isbn": "9788700000035",
+    "name": "Harbour Tales",
     "website": None,
     "address": None,
     "timeZone": "Europe/Copenhagen",
@@ -56,32 +56,32 @@ def client(replies: list[Any], token: Any = "t0k3n") -> tuple[Sagamento, Fake]:
 
 
 def test_gets_one_resource_signed_in() -> None:
-    api, fake = client([(200, STATION_BODY)])
-    station = api.stations.get(STATION)
-    assert station.name == "CPH FM"
+    api, fake = client([(200, BOOK_BODY)])
+    book = api.books.get(BOOK)
+    assert book.name == "Harbour Tales"
     assert fake.seen[0].method == "GET"
-    assert fake.seen[0].url.path == f"/v1/stations/{STATION}"
+    assert fake.seen[0].url.path == f"/v1/books/{BOOK}"
     assert fake.seen[0].headers["Authorization"] == "Bearer t0k3n"
 
 
 def test_asks_the_token_function_on_every_call() -> None:
     tokens = iter(["t1", "t2"])
-    api, fake = client([(200, STATION_BODY), (200, STATION_BODY)], token=lambda: next(tokens))
-    api.stations.get(STATION)
-    api.stations.get(STATION)
+    api, fake = client([(200, BOOK_BODY), (200, BOOK_BODY)], token=lambda: next(tokens))
+    api.books.get(BOOK)
+    api.books.get(BOOK)
     assert [r.headers["Authorization"] for r in fake.seen] == ["Bearer t1", "Bearer t2"]
 
 
 def test_nests_a_child_collection_under_its_parent() -> None:
-    api, fake = client([(200, {"actions": ["station.read"]})])
-    assert api.stations.allowed_actions.get(STATION).actions == ["station.read"]
-    assert fake.seen[0].url.path == f"/v1/stations/{STATION}/allowed-actions"
+    api, fake = client([(200, {"actions": ["book.read"]})])
+    assert api.books.allowed_actions.get(BOOK).actions == ["book.read"]
+    assert fake.seen[0].url.path == f"/v1/books/{BOOK}/allowed-actions"
 
 
 def test_takes_a_body_as_a_dict() -> None:
-    api, fake = client([(200, STATION_BODY)])
-    api.stations.update(STATION, {"name": "CPH FM"})
-    assert json.loads(fake.seen[0].content) == {"name": "CPH FM"}
+    api, fake = client([(200, BOOK_BODY)])
+    api.books.update(BOOK, {"name": "Harbour Tales"})
+    assert json.loads(fake.seen[0].content) == {"name": "Harbour Tales"}
 
 
 def test_repeats_a_write_with_the_same_idempotency_key() -> None:
@@ -90,10 +90,10 @@ def test_repeats_a_write_with_the_same_idempotency_key() -> None:
             (503, problem(503, "internal")),
             httpx2.ConnectError("down"),
             (409, problem(409, "request-in-progress")),
-            (200, STATION_BODY),
+            (200, BOOK_BODY),
         ]
     )
-    assert api.stations.update(STATION, {"name": "CPH FM"}).name == "CPH FM"
+    assert api.books.update(BOOK, {"name": "Harbour Tales"}).name == "Harbour Tales"
     keys = {r.headers["Idempotency-Key"] for r in fake.seen}
     assert len(fake.seen) == 4 and len(keys) == 1
 
@@ -101,15 +101,15 @@ def test_repeats_a_write_with_the_same_idempotency_key() -> None:
 def test_gives_each_call_its_own_key() -> None:
     org = {"id": ORG, "name": "A", "website": None, "address": None, "version": 1, "createdAtMs": 1, "updatedAtMs": 1}
     api, fake = client([(201, org), (201, org)])
-    api.organizations.create({"name": "A"})
-    api.organizations.create({"name": "B"})
+    api.libraries.create({"name": "A"})
+    api.libraries.create({"name": "B"})
     assert fake.seen[0].headers["Idempotency-Key"] != fake.seen[1].headers["Idempotency-Key"]
 
 
 def test_stops_after_the_policys_retries() -> None:
     api, fake = client([(429, problem(429, "rate-limited"), {"Retry-After": "0"})] * 4)
     with pytest.raises(SagamentoError) as error:
-        api.stations.get(STATION)
+        api.books.get(BOOK)
     assert (error.value.status, error.value.code) == (429, "rate-limited")
     assert len(fake.seen) == 4
 
@@ -117,7 +117,7 @@ def test_stops_after_the_policys_retries() -> None:
 def test_never_retries_an_answer_that_wont_change() -> None:
     api, fake = client([(409, problem(409, "conflict"), {"Request-Id": "req-1"})])
     with pytest.raises(SagamentoError) as error:
-        api.stations.update(STATION, {"callLetters": "CPHFM"})
+        api.books.update(BOOK, {"isbn": "9788700000035"})
     assert (error.value.code, error.value.request_id) == ("conflict", "req-1")
     assert len(fake.seen) == 1
 
@@ -126,27 +126,27 @@ def test_follows_next_cursor_page_by_page() -> None:
     second = "0190a0b0-0000-7000-8000-00000000000b"
     api, fake = client(
         [
-            (200, {"items": [STATION_BODY, STATION_BODY], "nextCursor": second}),
-            (200, {"items": [STATION_BODY], "nextCursor": None}),
+            (200, {"items": [BOOK_BODY, BOOK_BODY], "nextCursor": second}),
+            (200, {"items": [BOOK_BODY], "nextCursor": None}),
         ]
     )
-    assert len(list(api.organizations.stations.list(ORG, call_letters="CPHFM"))) == 3
+    assert len(list(api.libraries.books.list(ORG, isbn="9788700000035"))) == 3
     assert "cursor" not in fake.seen[0].url.params
     assert fake.seen[1].url.params["cursor"] == second
-    assert all(r.url.params["callLetters"] == "CPHFM" for r in fake.seen)
+    assert all(r.url.params["isbn"] == "9788700000035" for r in fake.seen)
 
 
 def test_async_client_pages_and_retries() -> None:
     fake = Fake(
         [
             (503, problem(503, "internal")),
-            (200, {"items": [STATION_BODY], "nextCursor": None}),
+            (200, {"items": [BOOK_BODY], "nextCursor": None}),
         ]
     )
 
     async def run() -> int:
         api = AsyncSagamento(token="t", retry=NO_WAIT, transport=httpx2.MockTransport(fake))
-        return len([s async for s in api.me.stations.list()])
+        return len([s async for s in api.me.books.list()])
 
     assert asyncio.run(run()) == 1
     assert len(fake.seen) == 2
@@ -159,5 +159,5 @@ def test_models_are_only_the_apis_data_types() -> None:
 
     for name in models.__all__:
         assert getattr(models, name).__module__.startswith("sagamento._generated.models.")
-    assert "Station" in models.__all__
+    assert "Book" in models.__all__
     assert not [n for n in models.__all__ if n.endswith(("Response", "Data")) or "Type" in n or n[-1].isdigit()]
