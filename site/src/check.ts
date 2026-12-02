@@ -14,7 +14,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { REFERENCE_PAGES, serve, type Policies } from "./serve.ts";
 
 const PORT = 4387;
@@ -97,7 +97,17 @@ const OURS = "our pages";
 // Code tokens on the same pages, by role: each must be its role's colour in
 // tokens.css (--sg-code-<role>).
 type Role = "text" | "punctuation" | "string" | "keyword" | "number";
-const SAMPLES: Record<string, { path: string; parts: Partial<Record<Part, string>>; tokens: Partial<Record<Role, string>> }> = {
+// Redoc shows a tag's overview first; an operation's samples, where its
+// code tokens are, show on that operation's own view. So its tokens are
+// measured on the first operation, in the menu's order (#/<tag>/<operation>),
+// whose samples show every role: not every answer has a number.
+type Sample = {
+  path: string;
+  parts: Partial<Record<Part, string>>;
+  tokens: Partial<Record<Role, string>>;
+  tokensAt?: (page: Page) => Promise<void>;
+};
+const SAMPLES: Record<string, Sample> = {
   [OURS]: {
     path: "/sdk/typescript/",
     parts: {
@@ -113,6 +123,18 @@ const SAMPLES: Record<string, { path: string; parts: Partial<Record<Part, string
     path: "/reference/",
     parts: { text: "[data-component-name='Markdown/Markdown'] p", heading: "#redoc h1" },
     tokens: { text: "#redoc .token.property", string: "#redoc .token.string:not(.property)", number: "#redoc .token.number" },
+    tokensAt: async (page) => {
+      const operations = await page.$$eval("#redoc a[href^='#/']", (as) => [...new Set(as.map((a) => a.getAttribute("href")!).filter((href) => /^#\/[^/]+\/[^/]+$/.test(href)))]);
+      const roles = Object.values(SAMPLES["the REST reference (Redoc)"]!.tokens);
+      for (const operation of operations) {
+        await page.click(`#redoc a[href="${operation}"]`);
+        const shown = await page
+          .waitForFunction((selectors) => selectors.every((selector) => document.querySelector(selector) !== null), roles, { timeout: 3000 })
+          .then(() => true)
+          .catch(() => false);
+        if (shown) return;
+      }
+    },
   },
   "the TypeScript reference (TypeDoc)": {
     path: "/sdk/typescript/api/classes/Sagamento.html",
@@ -157,7 +179,7 @@ async function look(browser: Browser): Promise<string[]> {
           ),
         { selectors, props: MEASURED as Record<string, string[]> },
       );
-      if (sample.path === "/reference/") await page.waitForSelector("#redoc .token.number", { timeout: 15000 }).catch(() => undefined);
+      await sample.tokensAt?.(page);
       const code = await page.evaluate(async (tokens) => {
         await document.fonts.ready;
         // A role's colour as the browser resolves it, through tokens.css. The
