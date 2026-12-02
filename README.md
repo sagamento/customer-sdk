@@ -58,7 +58,7 @@ specs.
 | `python/` | The `sagamento` PyPI package, the same. |
 | `scripts/generate.sh` | Runs the steps in order. |
 | `site/` | developer.sagamento.com (D5; platform-api [api-0004](https://github.com/sagamento/platform-api/blob/main/adrs/api-0004-the-developer-sites-addresses-look-and-rules.md)): our own pages (Eleventy), the themes, and the scripts that assemble a release's references, check them in Chromium under the site's security policy, and upload them. `scripts/site.sh` runs them in order. |
-| `trigger/` | The release trigger (D8): a Lambda function, deployed by platform-infra's stack `platform-developer-site`, that starts `release.yml` as the GitHub App `sagamento-sdk-release`. Also `token.ts`, the record job's sign-in as that App. |
+| `trigger/` | The release trigger (D8): a Lambda function, deployed by platform-infra's stack `platform-developer-site`, that starts `release.yml` as the platform's release App `sagamento-release` (platform ADR 0096). Also `token.ts`, the record job's sign-in as that App. |
 
 ## Local work
 
@@ -89,9 +89,9 @@ changes (D8) and when `main` changes. Nobody picks the number (D3, D12):
   failed run can run again.
 - **The record:** the GitHub release `v<version>`, with the specs it was
   built from (`specs.json`), its spec, its surfaces and its packages. The
-  next run compares against it. The record job makes it as the App
-  `sagamento-sdk-release`, the only one besides admins that may create a
-  `v*` tag here; no tag is ever moved or deleted.
+  next run compares against it. The record job makes it as the platform's
+  release App `sagamento-release`, the only one besides admins that may
+  create a `v*` tag; no tag is ever moved or deleted.
 - **The developer site,** last, from the release's own files on its GitHub
   release: the REST reference (Redocly), the SDK references (TypeDoc,
   pdoc) and our own pages, under `/releases/<version>/` and at the latest

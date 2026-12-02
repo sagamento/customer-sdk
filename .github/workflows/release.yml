@@ -2,7 +2,7 @@
 # version (platform ADR 0089 D3, D4, D7, D9, D12).
 #
 # Starts when a live spec changes (D8: platform-developer-site's trigger
-# dispatches it as the GitHub App sagamento-sdk-release), and when this
+# dispatches it as the platform's release App sagamento-release), and when this
 # repository's main changes. Runs one at a time; each run reads every live
 # spec, so the last is always right.
 #
@@ -15,9 +15,10 @@
 #      simply run again.
 #   4. The GitHub release v<version> is the record (D3), made last: its
 #      specs, its surfaces and its packages, which the next run compares
-#      against. It is made as the App sagamento-sdk-release (D8), since
-#      platform-sdk's tag rule lets only admins and that App create v*
-#      tags: the release role signs the App's JWT with its key in KMS
+#      against. It is made as the platform's release App
+#      sagamento-release (platform ADR 0096), since the tag rule lets only
+#      admins and that App create v* tags: the release role signs the
+#      App's JWT with its key in KMS
 #      (trigger/src/token.ts), for a token that may only write this
 #      repository's contents, for an hour.
 #   5. The developer site (D5; platform-api api-0004), last, from the
@@ -166,7 +167,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-release
           aws-region: us-east-1
-      - name: Sign in as the App sagamento-sdk-release
+      - name: Sign in as the release App sagamento-release
         id: app
         run: |
           token="$(node trigger/src/token.ts)"

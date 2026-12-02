@@ -1,7 +1,7 @@
 {
   "name": "@sagamento-sdk/trigger",
   "private": true,
-  "description": "Starts the release workflow when a live spec changes, as the GitHub App sagamento-sdk-release (platform ADR 0089 D8).",
+  "description": "Starts the release workflow when a live spec changes, as the platform's release App sagamento-release (platform ADR 0089 D8, ADR 0096).",
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {

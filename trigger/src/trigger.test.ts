@@ -14,9 +14,9 @@ const sign: Signer = async (message) => createSign("sha256").update(message).sig
 const app: AppIdentity = {
   clientId: "Iv23release",
   installationId: "7",
-  keyAlias: "alias/broadcast-platform-developer-site-release-app",
+  keyAlias: "alias/broadcast-platform-release-app",
   regions: ["us-east-1"],
-  userAgent: "sagamento-sdk-release",
+  userAgent: "sagamento-release",
 };
 
 // The shape EventBridge sends for a Parameter Store change.
