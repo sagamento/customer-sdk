@@ -9,7 +9,7 @@ import { fromBytes, pointer } from "../src/live-specs.ts";
 import { merge, openApi, stamp, UNRELEASED, type Document, type LiveSpec } from "../src/merge.ts";
 import { emitPythonModels } from "../src/emit-python.ts";
 import { emitTypeScript, emitTypeScriptTypes } from "../src/emit-typescript.ts";
-import { dotted, resources, type Group } from "@sagamento/api-conventions";
+import { dotted, pageSchema, requiredComponents, resources, type Group } from "@sagamento/api-conventions";
 import { dataTypes } from "../src/types.ts";
 
 const books = parse(readFileSync(new URL("./fixtures/libraries.yaml", import.meta.url), "utf8")) as Document;
@@ -47,6 +47,26 @@ describe("merge", () => {
     const a = minimal({}, { schemas: { Name: { type: "string" } } });
     const b = minimal({}, { schemas: { Name: { type: "string", maxLength: 9 } } });
     expect(() => merge([spec("a", a), spec("b", b)])).toThrow("components/schemas/Name differs between a and b");
+  });
+
+  it("takes the shared types from api-conventions, never from a service's document", () => {
+    const problem = (content: string) => ({
+      "404": { description: "Not Found", content: { "application/problem+json": { schema: { $ref: "#/components/schemas/Problem" } } } },
+      default: { description: content },
+    });
+    const a = minimal(
+      { "/v1/books": { get: { operationId: "listBooks", parameters: [cursor], responses: { ...ok({ $ref: "#/components/schemas/BookPage" }), ...problem("a") } } } },
+      { schemas: { Book: { type: "object" }, BookPage: { type: "object", description: "a's page" }, Problem: { type: "object", description: "a's copy" } } },
+    );
+    const b = minimal(
+      { "/v1/shelves": { get: { operationId: "getShelf", responses: { ...ok(), ...problem("b") } } } },
+      { schemas: { Problem: { type: "string", description: "b's copy" } } },
+    );
+    const schemas = (merge([spec("a", a), spec("b", b)]).components as { schemas: Record<string, unknown> }).schemas;
+    const shared = requiredComponents({ paths: { x: { $ref: "#/components/schemas/Problem" } }, components: { schemas: { Book: {} } } }).schemas!;
+    expect(schemas.Problem).toEqual(shared.Problem);
+    expect(schemas.BookPage).toEqual(pageSchema("Book"));
+    expect(schemas.Book).toEqual({ type: "object" });
   });
 
   it("stops on a path two specs both claim", () => {
