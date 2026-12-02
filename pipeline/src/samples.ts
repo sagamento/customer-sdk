@@ -8,6 +8,10 @@
 //                           result, the SDK fetching the pages
 //   curl                    the HTTP request, the first page for a list
 //
+// The Python is written by scripts/python_samples.py from the call described
+// here (PythonCall): its body becomes the SDK's typed class through that
+// class's own from_dict, so the Python generator's naming is never repeated.
+//
 // The checks (scripts/check-samples.sh) compile the TypeScript against the
 // package being released, type-check the Python against its wheel, and
 // check the curl here against the spec (checkCurl). A failure names the
@@ -26,7 +30,7 @@ import {
   type Operation,
 } from "@sagamento/api-conventions";
 import { openApi, type Document } from "./merge.ts";
-import { itemType, responseType } from "./types.ts";
+import { bodyType, itemType, responseType } from "./types.ts";
 
 export const SERVER = "https://api.sagamento.com";
 export const TOKEN = "SAGAMENTO_TOKEN";
@@ -37,20 +41,39 @@ export const LANGUAGES: readonly Language[] = ["typescript", "python", "curl"];
 export interface Sample {
   operationId: string;
   typescript: string;
+  /** Written by scripts/python_samples.py from `pythonCall`. */
   python: string;
   curl: string;
   /** The success answer the samples get, composed from the schema's examples. */
   response: { status: string; body: unknown };
 }
 
+/** What scripts/python_samples.py needs to write an operation's Python sample. */
+export interface PythonCall {
+  operationId: string;
+  /** The resource, such as api.organizations.stations. */
+  chain: string;
+  verb: string;
+  /** Each path parameter's example. */
+  path: unknown[];
+  /** Each required query parameter, by its Python name, and its example. */
+  query: [string, unknown][];
+  /** The body's type in sagamento.models, and the team's example JSON; null where there is no body. */
+  bodyType: string | null;
+  body: unknown;
+  /** The variable the result goes in (each item, for a list); null where there is none. */
+  result: string | null;
+}
+
 export class SampleError extends Error {
   override name = "SampleError";
 }
 
-/** Every operation's samples, in the SDK's order. */
-export function samples(doc: Document): Sample[] {
+/** Every operation's samples, in the SDK's order, and what the Python ones are written from. */
+export function samples(doc: Document): { samples: Sample[]; python: PythonCall[] } {
   const api = openApi(doc);
   const out: Sample[] = [];
+  const calls: PythonCall[] = [];
   const walk = (group: Group): void => {
     for (const op of group.operations) {
       const request = exampleRequest(api, op.path, op.method);
@@ -58,15 +81,16 @@ export function samples(doc: Document): Sample[] {
       out.push({
         operationId: op.operationId,
         typescript: typescript(doc, group, op, request),
-        python: python(doc, group, op, request),
+        python: "",
         curl: curl(op, request),
         response: { status: response.status, body: response.body },
       });
+      calls.push(pythonCall(doc, group, op, request));
     }
     for (const child of group.children) walk(child);
   };
   walk(resources(api));
-  return out;
+  return { samples: out, python: calls };
 }
 
 /** The values the call passes: each path parameter, then a required query parameter, then the body. */
@@ -97,20 +121,19 @@ function typescript(doc: Document, group: Group, op: Operation, request: Example
   return type === undefined ? `${head}\nawait ${method};\n` : `${head}\nconst ${variable(type)} = await ${method};\n`;
 }
 
-function python(doc: Document, group: Group, op: Operation, request: ExampleRequest): string {
+function pythonCall(doc: Document, group: Group, op: Operation, request: ExampleRequest): PythonCall {
   const { path, query, body } = call(op, request);
-  const args = [...path.map((v) => pyLiteral(v, 0))];
-  for (const [name, value] of query) args.push(`${snake(name)}=${pyLiteral(value, 0)}`);
-  if (body !== undefined) args.push(pyLiteral(body, 0));
-  const chain = ["api", ...group.segments.map((s) => snake(camel(s)))].join(".");
-  const method = `${chain}.${op.verb}(${args.join(", ")})`;
-  const head = `import os\n\nfrom sagamento import Sagamento\n\napi = Sagamento(token=os.environ["${TOKEN}"])\n`;
-  if (op.verb === "list") {
-    const item = snake(itemType(doc, op));
-    return `${head}\nfor ${item} in ${method}:\n    print(${item})\n`;
-  }
-  const type = responseType(doc, op);
-  return type === undefined ? `${head}\n${method}\n` : `${head}\n${snake(type)} = ${method}\n`;
+  const type = op.verb === "list" ? itemType(doc, op) : responseType(doc, op);
+  return {
+    operationId: op.operationId,
+    chain: ["api", ...group.segments.map((s) => snake(camel(s)))].join("."),
+    verb: op.verb,
+    path,
+    query: query.map(([name, value]) => [snake(name), value]),
+    bodyType: body === undefined ? null : bodyType(doc, op),
+    body: body ?? null,
+    result: type === undefined ? null : snake(type),
+  };
 }
 
 function curl(op: Operation, request: ExampleRequest): string {
@@ -147,23 +170,6 @@ function tsLiteral(value: unknown, depth: number): string {
     if (fields.length === 0) return "{}";
     const key = (k: string) => (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k) ? k : JSON.stringify(k));
     return `{\n${fields.map(([k, v]) => `${pad}${key(k)}: ${tsLiteral(v, depth + 1)},`).join("\n")}\n${end}}`;
-  }
-  return JSON.stringify(value);
-}
-
-function pyLiteral(value: unknown, depth: number): string {
-  const pad = "    ".repeat(depth + 1);
-  const end = "    ".repeat(depth);
-  if (value === null) return "None";
-  if (value === true) return "True";
-  if (value === false) return "False";
-  if (Array.isArray(value)) {
-    return value.length === 0 ? "[]" : `[\n${value.map((v) => `${pad}${pyLiteral(v, depth + 1)},`).join("\n")}\n${end}]`;
-  }
-  if (typeof value === "object") {
-    const fields = Object.entries(value as object);
-    if (fields.length === 0) return "{}";
-    return `{\n${fields.map(([k, v]) => `${pad}${JSON.stringify(k)}: ${pyLiteral(v, depth + 1)},`).join("\n")}\n${end}}`;
   }
   return JSON.stringify(value);
 }

@@ -3,10 +3,11 @@
 //   assemble [--from <dir>]   every live spec → build/openapi.json, build/specs.json
 //                             (--from reads *.yaml in a folder, as if each were a pointer's document)
 //   resources                 build/openapi.json → the resource classes and data types for each language
-//   samples                   build/openapi.json → each operation's sample in every language
-//                             (build/samples.json, build/samples/<language>/), the curl
-//                             ones checked against the spec here; scripts/check-samples.sh
-//                             compiles the others against the packages (platform-api api-0006 D5)
+//   samples                   build/openapi.json → each operation's TypeScript and curl
+//                             samples (build/samples.json, build/samples/<language>/), the
+//                             curl ones checked against the spec here, and what
+//                             scripts/python_samples.py writes the Python ones from
+//                             (scripts/samples.sh runs both; platform-api api-0006 D5)
 //   release <commit>          the comparisons in build/ → build/release.json and notes.md;
 //                             prints the version, or nothing if nothing changed
 //   normalize <in> <out>      a document in the standard form the breaking-change guard
@@ -66,7 +67,7 @@ async function emitResources(): Promise<void> {
 
 async function emitSamples(): Promise<void> {
   const merged = JSON.parse(await readFile(join(BUILD, "openapi.json"), "utf8")) as Document;
-  const all = samples(merged);
+  const { samples: all, python } = samples(merged);
   const ops = new Map<string, Operation>();
   const walk = (group: Group): void => {
     for (const op of group.operations) ops.set(op.operationId, op);
@@ -76,12 +77,13 @@ async function emitSamples(): Promise<void> {
   const problems = all.flatMap((s) => checkCurl(merged, ops.get(s.operationId)!, s.curl).map((p) => `${s.operationId} (curl): ${p}`));
   if (problems.length > 0) throw new SampleError(`the samples break the spec:\n${problems.join("\n")}`);
   const dir = join(BUILD, "samples");
-  for (const [language, extension] of [["typescript", "ts"], ["python", "py"], ["curl", "sh"]] as const) {
+  for (const [language, extension] of [["typescript", "ts"], ["curl", "sh"]] as const) {
     await mkdir(join(dir, language), { recursive: true });
     for (const s of all) await writeFile(join(dir, language, `${s.operationId}.${extension}`), s[language]);
   }
   await writeFile(join(BUILD, "samples.json"), JSON.stringify(all, null, 2) + "\n");
-  console.log(`wrote ${all.length} operations' samples; the curl ones keep the spec`);
+  await writeFile(join(BUILD, "samples.python.json"), JSON.stringify(python, null, 2) + "\n");
+  console.log(`wrote ${all.length} operations' TypeScript and curl samples; the curl ones keep the spec`);
 }
 
 async function stampFile(version: string, file: string): Promise<void> {

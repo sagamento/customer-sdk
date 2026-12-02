@@ -106,7 +106,7 @@ jobs:
           echo '[{"version": "0.0.0", "published": "2026-01-01"}]' > build/releases.json
       - name: Every sample, against the fixture's packages (platform-api api-0006 D5)
         run: |
-          node pipeline/src/cli.ts samples
+          scripts/samples.sh
           scripts/check-samples.sh build/release/sagamento-0.0.0.tgz build/release/sagamento-0.0.0-py3-none-any.whl
       - name: The site
         run: scripts/site.sh build/release 0.0.0 build/releases.json
@@ -157,8 +157,8 @@ jobs:
         run: |
           (cd typescript && npx tsc -p tsconfig.build.json)
           (cd python && PYTHONPATH=src python -c "import sagamento; print(sagamento.Sagamento)")
-      - name: Every live spec's samples, the curl ones checked against it
-        run: node pipeline/src/cli.ts samples
+      - name: Every live spec's samples, each body through the SDK's own types and the curl ones checked against the spec
+        run: scripts/samples.sh
       - name: What the next release would be
         env:
           GH_TOKEN: ${{ github.token }}

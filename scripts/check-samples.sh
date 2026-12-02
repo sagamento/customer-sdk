@@ -5,7 +5,7 @@
 #
 #   scripts/check-samples.sh <sagamento-<version>.tgz> <sagamento-<version>-py3-none-any.whl>
 #
-# Needs: node pipeline/src/cli.ts samples (which writes build/samples/ and
+# Needs: scripts/samples.sh (which writes build/samples/ and
 # checks the curl samples against the spec), npm ci in the root, and the
 # Python tools from generators/requirements.txt and python/requirements-test.txt.
 set -euo pipefail

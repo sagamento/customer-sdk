@@ -113,7 +113,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          node pipeline/src/cli.ts samples
+          scripts/samples.sh
           scripts/check-samples.sh "build/sagamento-$VERSION.tgz" "python/dist/sagamento-$VERSION-py3-none-any.whl"
 
       - name: npm
