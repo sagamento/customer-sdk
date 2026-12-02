@@ -13,10 +13,12 @@ paths:
   /v1/organizations:
     post:
       operationId: createOrganization
-      summary: Create an organization; the caller becomes its admin
+      summary: Create an organization
+      tags: [Organizations]
+      description: The caller becomes the new organization's admin.
       x-sagamento-action: organization.create
       security: [{ signedIn: [organizations:write] }]
-      x-sagamento-problems: [malformed-request, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-found, internal]
+      x-sagamento-problems: [not-found]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
@@ -25,142 +27,599 @@ paths:
             schema: { $ref: "#/components/schemas/NewOrganization" }
       responses:
         "201":
-          description: Created
-          headers: { Location: { schema: { type: string } } }
+          description: The created organization
+          headers: { Location: { description: Where the new organization is., schema: { type: string, examples: ["/v1/organizations/0193a5e2-4b1c-7d2e-8f3a-1b2c3d4e5f60"] } } }
           content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
-        "422": { $ref: "#/components/responses/Problem" }
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                malformed-request: { $ref: "#/components/examples/problem.malformed-request" }
+                idempotency-key-required: { $ref: "#/components/examples/problem.idempotency-key-required" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/createOrganization.not-found" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                request-in-progress: { $ref: "#/components/examples/problem.request-in-progress" }
+        "413":
+          description: Content Too Large
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                payload-too-large: { $ref: "#/components/examples/problem.payload-too-large" }
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                unsupported-media-type: { $ref: "#/components/examples/problem.unsupported-media-type" }
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                idempotency-key-reused: { $ref: "#/components/examples/problem.idempotency-key-reused" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/organizations/{organizationId}:
     parameters: [{ $ref: "#/components/parameters/OrganizationId" }]
     get:
-      operationId: readOrganization
+      operationId: getOrganization
+      summary: Get an organization
+      tags: [Organizations]
+      description: Anything the caller may not read answers not-found, as if it didn't exist.
       x-sagamento-action: organization.read
       security: [{ signedIn: [organizations:read] }]
-      x-sagamento-problems: [not-signed-in, not-found, internal]
+      x-sagamento-problems: [not-found]
       responses:
         "200": { description: The organization, content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/getOrganization.not-found" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
     patch:
       operationId: updateOrganization
-      summary: Change the profile; only the fields sent change
+      summary: Update an organization
+      tags: [Organizations]
+      description: Only the fields sent change. Send null to clear the website or the address.
       x-sagamento-action: organization.update.profile
       security: [{ signedIn: [organizations:write] }]
-      x-sagamento-problems: [malformed-request, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-allowed, not-found, internal]
+      x-sagamento-problems: [not-allowed, not-found]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationChanges" } } }
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizationChanges" }
+            examples:
+              rename: { summary: A new name, value: { name: Harbour Radio Group North } }
       responses:
         "200": { description: The organization after the change, content: { application/json: { schema: { $ref: "#/components/schemas/Organization" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                malformed-request: { $ref: "#/components/examples/problem.malformed-request" }
+                idempotency-key-required: { $ref: "#/components/examples/problem.idempotency-key-required" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-allowed: { $ref: "#/components/examples/updateOrganization.not-allowed" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/updateOrganization.not-found" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                request-in-progress: { $ref: "#/components/examples/problem.request-in-progress" }
+        "413":
+          description: Content Too Large
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                payload-too-large: { $ref: "#/components/examples/problem.payload-too-large" }
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                unsupported-media-type: { $ref: "#/components/examples/problem.unsupported-media-type" }
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                idempotency-key-reused: { $ref: "#/components/examples/problem.idempotency-key-reused" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/organizations/{organizationId}/stations:
     parameters: [{ $ref: "#/components/parameters/OrganizationId" }]
     get:
       operationId: listOrganizationStations
-      summary: The organization's stations, in ID order; callLetters looks one up
+      summary: List an organization's stations
+      tags: [Organizations]
+      description: In ID order, only those the caller may read. With callLetters, the one station that has them.
       x-sagamento-action: organization.read
       security: [{ signedIn: [stations:read] }]
-      x-sagamento-problems: [malformed-request, not-signed-in, not-found, internal]
+      x-sagamento-problems: [malformed-request, not-found]
       parameters:
-        - { name: callLetters, in: query, schema: { $ref: "#/components/schemas/CallLetters" } }
-        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+        - { name: callLetters, in: query, description: Only the station with these call letters., schema: { $ref: "#/components/schemas/CallLetters" } }
+        - { $ref: "#/components/parameters/Cursor" }
       responses:
-        "200": { description: A page, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
+        "200": { description: A page of the organization's stations, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                malformed-request: { $ref: "#/components/examples/listOrganizationStations.malformed-request" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/listOrganizationStations.not-found" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/organizations/{organizationId}/allowed-actions:
     parameters: [{ $ref: "#/components/parameters/OrganizationId" }]
     get:
-      operationId: organizationAllowedActions
+      operationId: getOrganizationAllowedActions
+      summary: Get an organization's allowed actions
+      tags: [Organizations]
+      description: What the caller may do to the organization and everything in it, now, so an app shows only what will work.
       x-sagamento-action: organization.read
       security: [{ signedIn: [organizations:read] }]
-      x-sagamento-problems: [not-signed-in, not-found, internal]
+      x-sagamento-problems: [not-found]
       responses:
-        "200": { description: What the caller may do there, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
+        "200": { description: The organization's allowed actions, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/getOrganizationAllowedActions.not-found" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/stations:
     post:
       operationId: createStation
+      summary: Create a station
+      tags: [Stations]
+      description: In an organization the caller may create stations in. Call letters are unique within the organization.
       x-sagamento-action: station.create
       security: [{ signedIn: [stations:write] }]
-      x-sagamento-problems: [malformed-request, conflict, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-allowed, not-found, internal]
+      x-sagamento-problems: [conflict, not-allowed, not-found]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/NewStation" } } }
       responses:
         "201":
-          description: Created
-          headers: { Location: { schema: { type: string } } }
+          description: The created station
+          headers: { Location: { description: Where the new station is., schema: { type: string, examples: ["/v1/stations/0193a5e2-5c2d-7e3f-9a4b-2c3d4e5f6071"] } } }
           content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                malformed-request: { $ref: "#/components/examples/problem.malformed-request" }
+                idempotency-key-required: { $ref: "#/components/examples/problem.idempotency-key-required" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-allowed: { $ref: "#/components/examples/createStation.not-allowed" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/createStation.not-found" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                request-in-progress: { $ref: "#/components/examples/problem.request-in-progress" }
+                conflict: { $ref: "#/components/examples/createStation.conflict" }
+        "413":
+          description: Content Too Large
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                payload-too-large: { $ref: "#/components/examples/problem.payload-too-large" }
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                unsupported-media-type: { $ref: "#/components/examples/problem.unsupported-media-type" }
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                idempotency-key-reused: { $ref: "#/components/examples/problem.idempotency-key-reused" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/stations/{stationId}:
     parameters: [{ $ref: "#/components/parameters/StationId" }]
     get:
-      operationId: readStation
+      operationId: getStation
+      summary: Get a station
+      tags: [Stations]
+      description: Anything the caller may not read answers not-found, as if it didn't exist.
       x-sagamento-action: station.read
       security: [{ signedIn: [stations:read] }]
-      x-sagamento-problems: [not-signed-in, not-found, internal]
+      x-sagamento-problems: [not-found]
       responses:
         "200": { description: The station, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/getStation.not-found" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
     patch:
       operationId: updateStation
-      summary: Change fields; each field group is checked as its own action
-      description: >-
-        name, website, address and locale need station.update.profile;
-        callLetters needs station.update.call-letters; timeZone needs
-        station.update.time-zone.
+      summary: Update a station
+      tags: [Stations]
+      description: Only the fields sent change. Send null to clear the website or the address. Call letters stay unique within the organization.
       x-sagamento-action: station.update.profile
       security: [{ signedIn: [stations:write] }]
-      x-sagamento-problems: [malformed-request, conflict, idempotency-key-required, idempotency-key-reused, request-in-progress, not-signed-in, not-allowed, not-found, internal]
+      x-sagamento-problems: [conflict, not-allowed, not-found]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/StationChanges" } } }
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationChanges" }
+            examples:
+              rename: { summary: A new name, value: { name: Harbour FM 104.2 } }
       responses:
         "200": { description: The station after the change, content: { application/json: { schema: { $ref: "#/components/schemas/Station" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                malformed-request: { $ref: "#/components/examples/problem.malformed-request" }
+                idempotency-key-required: { $ref: "#/components/examples/problem.idempotency-key-required" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-allowed: { $ref: "#/components/examples/updateStation.not-allowed" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/updateStation.not-found" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                request-in-progress: { $ref: "#/components/examples/problem.request-in-progress" }
+                conflict: { $ref: "#/components/examples/updateStation.conflict" }
+        "413":
+          description: Content Too Large
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                payload-too-large: { $ref: "#/components/examples/problem.payload-too-large" }
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                unsupported-media-type: { $ref: "#/components/examples/problem.unsupported-media-type" }
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                idempotency-key-reused: { $ref: "#/components/examples/problem.idempotency-key-reused" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/stations/{stationId}/allowed-actions:
     parameters: [{ $ref: "#/components/parameters/StationId" }]
     get:
-      operationId: stationAllowedActions
+      operationId: getStationAllowedActions
+      summary: Get a station's allowed actions
+      tags: [Stations]
+      description: What the caller may do to the station and everything in it, now, so an app shows only what will work.
       x-sagamento-action: station.read
       security: [{ signedIn: [stations:read] }]
-      x-sagamento-problems: [not-signed-in, not-found, internal]
+      x-sagamento-problems: [not-found]
       responses:
-        "200": { description: What the caller may do there, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
+        "200": { description: The station's allowed actions, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-found: { $ref: "#/components/examples/getStationAllowedActions.not-found" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
   /v1/me/stations:
     get:
-      operationId: myStations
-      summary: The caller's stations
+      operationId: listMyStations
+      summary: List my stations
+      tags: [Me]
+      description: Every station the caller may read, in any organization, in ID order.
       x-sagamento-action: station.read
       security: [{ signedIn: [stations:read] }]
-      x-sagamento-problems: [malformed-request, not-signed-in, internal]
-      parameters:
-        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+      x-sagamento-problems: [malformed-request]
+      parameters: [{ $ref: "#/components/parameters/Cursor" }]
       responses:
-        "200": { description: Every station the caller may read, a page at a time, in ID order, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
+        "200": { description: A page of my stations, content: { application/json: { schema: { $ref: "#/components/schemas/StationPage" } } } }
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                malformed-request: { $ref: "#/components/examples/listMyStations.malformed-request" }
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                not-signed-in: { $ref: "#/components/examples/problem.not-signed-in" }
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                rate-limited: { $ref: "#/components/examples/problem.rate-limited" }
+        "500":
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              examples:
+                internal: { $ref: "#/components/examples/problem.internal" }
 
 components:
   securitySchemes:
@@ -177,123 +636,284 @@ components:
             stations:write: Create and change stations
 
   parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      description: The organization's ID.
+      schema: { type: string, format: uuid, examples: ["0193a5e2-4b1c-7d2e-8f3a-1b2c3d4e5f60"] }
+    StationId:
+      name: stationId
+      in: path
+      required: true
+      description: The station's ID.
+      schema: { type: string, format: uuid, examples: ["0193a5e2-5c2d-7e3f-9a4b-2c3d4e5f6071"] }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
-      description: A Structured Field String, unique per change, for example "8e03978e-40d5-43e8-bc93-6894a57f9324".
-      schema: { type: string }
-    OrganizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
-    StationId: { name: stationId, in: path, required: true, schema: { type: string, format: uuid } }
-
-  responses:
-    Problem:
-      description: RFC 9457 Problem Details
-      content:
-        application/problem+json:
-          schema:
-            type: object
-            required: [type, title, status, code]
-            properties:
-              type: { type: string }
-              title: { type: string }
-              status: { type: integer }
-              code: { type: string }
-              detail: { type: string }
-              instance: { type: string }
-              errors:
-                type: array
-                items:
-                  type: object
-                  properties: { pointer: { type: string }, code: { type: string }, detail: { type: string } }
+      description: "A key unique to this change, as a Structured Field String. Sending the same request again with the same key answers as the first time, without doing it twice."
+      schema: { type: string, examples: ["\"0193a5c8-9f10-7b6a-a2c4-5d8e1f3a7b90\""] }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: "Where the page starts: the `nextCursor` of the page before. Leave it out for the first page."
+      schema: { type: string, format: uuid, examples: ["0193a5c8-8a41-7e03-8c55-71d2b4e6f018"] }
 
   schemas:
-    CallLetters: { type: string, pattern: "^[A-Z0-9]{1,8}$" }
-    Website: { type: string, format: uri, maxLength: 2000 }
-    PostalAddress:
-      description: schema.org PostalAddress; addressCountry is ISO 3166-1 alpha-2.
-      type: object
-      additionalProperties: false
-      properties:
-        streetAddress: { type: string, maxLength: 200 }
-        addressLocality: { type: string, maxLength: 200 }
-        addressRegion: { type: string, maxLength: 200 }
-        postalCode: { type: string, maxLength: 200 }
-        addressCountry: { type: string, pattern: "^[A-Z]{2}$" }
-    Name: { type: string, minLength: 1, maxLength: 200 }
+    CallLetters: { type: string, pattern: "^[A-Z0-9]{1,8}$", description: "The station's call letters: 1 to 8 capital letters or digits, unique within its organization.", examples: [HRBFM] }
+    Website: { type: string, format: uri, maxLength: 2000, description: "The address of a website." }
+    Name: { type: string, minLength: 1, maxLength: 200, description: "Its name, as listeners and staff see it." }
+    TimeZone: { type: string, description: "The IANA time zone its schedule runs in.", examples: [Europe/Copenhagen] }
+    Locale: { type: string, description: "The language and region it broadcasts in, as a canonical BCP 47 tag.", examples: [da-DK] }
 
     NewOrganization:
       type: object
       additionalProperties: false
       required: [name]
       properties:
-        name: { $ref: "#/components/schemas/Name" }
-        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
-        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
+        name: { $ref: "#/components/schemas/Name", examples: [Harbour Radio Group] }
+        website:
+          anyOf:
+            - { $ref: "#/components/schemas/Website" }
+            - { type: "null" }
+          description: "Its website; null or left out where it has none."
+          examples: ["https://harbour.example"]
+        address:
+          anyOf:
+            - { $ref: "#/components/schemas/PostalAddress" }
+            - { type: "null" }
+          description: "Its postal address; null or left out where it has none."
     OrganizationChanges:
       type: object
       additionalProperties: false
       properties:
-        name: { $ref: "#/components/schemas/Name" }
-        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
-        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
+        name: { $ref: "#/components/schemas/Name", examples: [Harbour Radio Group North] }
+        website:
+          anyOf:
+            - { $ref: "#/components/schemas/Website" }
+            - { type: "null" }
+          description: "Its new website, or null to remove it."
+          examples: ["https://north.harbour.example"]
+        address:
+          anyOf:
+            - { $ref: "#/components/schemas/PostalAddress" }
+            - { type: "null" }
+          description: "Its new postal address, or null to remove it."
     Organization:
       type: object
       required: [id, name, website, address, version, createdAtMs, updatedAtMs]
       properties:
-        id: { type: string, format: uuid }
-        name: { $ref: "#/components/schemas/Name" }
-        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
-        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
-        version: { type: integer, minimum: 1 }
-        createdAtMs: { type: integer }
-        updatedAtMs: { type: integer }
+        id: { type: string, format: uuid, description: "The organization's ID, made by the platform.", examples: ["0193a5e2-4b1c-7d2e-8f3a-1b2c3d4e5f60"] }
+        name: { $ref: "#/components/schemas/Name", examples: [Harbour Radio Group] }
+        website:
+          anyOf:
+            - { $ref: "#/components/schemas/Website" }
+            - { type: "null" }
+          description: "Its website, or null where it has none."
+          examples: ["https://harbour.example"]
+        address:
+          anyOf:
+            - { $ref: "#/components/schemas/PostalAddress" }
+            - { type: "null" }
+          description: "Its postal address, or null where it has none."
+        version: { type: integer, minimum: 1, description: "Counts its changes, from 1 when it was made.", examples: [3] }
+        createdAtMs: { type: integer, description: "When it was made, in Unix milliseconds.", examples: [1764590400000] }
+        updatedAtMs: { type: integer, description: "When it last changed, in Unix milliseconds.", examples: [1764676800000] }
 
     NewStation:
       type: object
       additionalProperties: false
       required: [organizationId, callLetters, name, timeZone, locale]
       properties:
-        organizationId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid, description: "The organization it belongs to, for good.", examples: ["0193a5e2-4b1c-7d2e-8f3a-1b2c3d4e5f60"] }
         callLetters: { $ref: "#/components/schemas/CallLetters" }
-        name: { $ref: "#/components/schemas/Name" }
-        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
-        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
-        timeZone: { type: string, description: "An IANA time zone, such as Europe/Copenhagen." }
-        locale: { type: string, description: "A canonical BCP 47 tag, such as da-DK." }
+        name: { $ref: "#/components/schemas/Name", examples: [Harbour FM] }
+        website:
+          anyOf:
+            - { $ref: "#/components/schemas/Website" }
+            - { type: "null" }
+          description: "Its website; null or left out where it has none."
+          examples: ["https://fm.harbour.example"]
+        address:
+          anyOf:
+            - { $ref: "#/components/schemas/PostalAddress" }
+            - { type: "null" }
+          description: "Its postal address; null or left out where it has none."
+        timeZone: { $ref: "#/components/schemas/TimeZone" }
+        locale: { $ref: "#/components/schemas/Locale" }
     StationChanges:
       type: object
       additionalProperties: false
       properties:
-        callLetters: { $ref: "#/components/schemas/CallLetters" }
-        name: { $ref: "#/components/schemas/Name" }
-        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
-        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
-        timeZone: { type: string }
-        locale: { type: string }
+        callLetters: { $ref: "#/components/schemas/CallLetters", examples: [HRBNO] }
+        name: { $ref: "#/components/schemas/Name", examples: [Harbour FM 104.2] }
+        website:
+          anyOf:
+            - { $ref: "#/components/schemas/Website" }
+            - { type: "null" }
+          description: "Its new website, or null to remove it."
+          examples: ["https://fm.harbour.example"]
+        address:
+          anyOf:
+            - { $ref: "#/components/schemas/PostalAddress" }
+            - { type: "null" }
+          description: "Its new postal address, or null to remove it."
+        timeZone: { $ref: "#/components/schemas/TimeZone", examples: [Europe/Oslo] }
+        locale: { $ref: "#/components/schemas/Locale", examples: [nb-NO] }
     Station:
       type: object
       required: [id, organizationId, callLetters, name, website, address, timeZone, locale, version, createdAtMs, updatedAtMs]
       properties:
-        id: { type: string, format: uuid }
-        organizationId: { type: string, format: uuid }
+        id: { type: string, format: uuid, description: "The station's ID, made by the platform.", examples: ["0193a5e2-5c2d-7e3f-9a4b-2c3d4e5f6071"] }
+        organizationId: { type: string, format: uuid, description: "The organization it belongs to.", examples: ["0193a5e2-4b1c-7d2e-8f3a-1b2c3d4e5f60"] }
         callLetters: { $ref: "#/components/schemas/CallLetters" }
-        name: { $ref: "#/components/schemas/Name" }
-        website: { anyOf: [{ $ref: "#/components/schemas/Website" }, { type: "null" }] }
-        address: { anyOf: [{ $ref: "#/components/schemas/PostalAddress" }, { type: "null" }] }
-        timeZone: { type: string }
-        locale: { type: string }
-        version: { type: integer, minimum: 1 }
-        createdAtMs: { type: integer }
-        updatedAtMs: { type: integer }
-    StationPage:
+        name: { $ref: "#/components/schemas/Name", examples: [Harbour FM] }
+        website:
+          anyOf:
+            - { $ref: "#/components/schemas/Website" }
+            - { type: "null" }
+          description: "Its website, or null where it has none."
+          examples: ["https://fm.harbour.example"]
+        address:
+          anyOf:
+            - { $ref: "#/components/schemas/PostalAddress" }
+            - { type: "null" }
+          description: "Its postal address, or null where it has none."
+        timeZone: { $ref: "#/components/schemas/TimeZone" }
+        locale: { $ref: "#/components/schemas/Locale" }
+        version: { type: integer, minimum: 1, description: "Counts its changes, from 1 when it was made.", examples: [3] }
+        createdAtMs: { type: integer, description: "When it was made, in Unix milliseconds.", examples: [1764590400000] }
+        updatedAtMs: { type: integer, description: "When it last changed, in Unix milliseconds.", examples: [1764676800000] }
+    PostalAddress:
       type: object
-      required: [items, nextCursor]
+      description: "A postal address, as schema.org's PostalAddress."
+      additionalProperties: false
       properties:
-        items: { type: array, items: { $ref: "#/components/schemas/Station" } }
-        nextCursor: { type: [string, "null"], format: uuid }
+        streetAddress: { type: string, maxLength: 200, description: The street and number., examples: [Vesterbrogade 12] }
+        addressLocality: { type: string, maxLength: 200, description: The town or city., examples: [Copenhagen] }
+        addressRegion: { type: string, maxLength: 200, description: "The region, state or province, where the country uses one.", examples: [Capital Region] }
+        postalCode: { type: string, maxLength: 200, description: The postal code., examples: ["1620"] }
+        addressCountry: { type: string, pattern: "^[A-Z]{2}$", description: "The country, as an ISO 3166-1 alpha-2 code.", examples: [DK] }
     AllowedActions:
       type: object
+      description: "What the caller may do to this resource and everything under it, now."
       required: [actions]
       properties:
-        actions: { type: array, items: { type: string } }
+        actions:
+          type: array
+          description: "The actions, by name, such as `station.read`."
+          items: { type: string }
+          examples:
+            - [organization.read, station.read]
+    StationPage:
+      type: object
+      description: "One page of the list, in ID order. Ask for the next with `nextCursor`."
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          description: This page's part of the list.
+          items: { $ref: "#/components/schemas/Station" }
+        nextCursor: { type: [string, "null"], format: uuid, description: "The cursor for the next page, or null on the last.", examples: ["0193a5c8-8a41-7e03-8c55-71d2b4e6f018"] }
+    Problem:
+      type: object
+      description: "An error, as RFC 9457 Problem Details. Code acts on `code`; `title` and `detail` are for people."
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, description: "The problem's page in this reference, which never changes.", examples: ["https://api.sagamento.com/problems/not-found"] }
+        title: { type: string, description: "What kind of problem it is, for people. It may be reworded.", examples: [Not found] }
+        status: { type: integer, description: The HTTP status code it was answered with., examples: [404] }
+        code: { type: string, enum: [malformed-request, idempotency-key-required, not-signed-in, not-allowed, not-found, method-not-allowed, request-in-progress, conflict, payload-too-large, unsupported-media-type, idempotency-key-reused, refused-by-model, rate-limited, internal], description: "What went wrong, for code to act on. A code never changes once published.", examples: [not-found] }
+        detail: { type: string, description: "What went wrong in this case, for people.", examples: ["There is nothing with this ID, or you may not see it."] }
+        instance: { type: string, description: "The request that failed, as `urn:uuid:` and its Request-Id.", examples: ["urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d"] }
+        errors:
+          type: array
+          description: "Each part of the request that failed, where the problem is about the request's content."
+          items: { $ref: "#/components/schemas/ProblemField" }
+    ProblemField:
+      type: object
+      description: "One part of the request that failed, and why."
+      required: [pointer, code]
+      properties:
+        pointer: { type: string, description: "Where it is in the request body, as a JSON Pointer (RFC 6901).", examples: ["/timeZone"] }
+        code: { type: string, enum: [malformed-request, idempotency-key-required, not-signed-in, not-allowed, not-found, method-not-allowed, request-in-progress, conflict, payload-too-large, unsupported-media-type, idempotency-key-reused, refused-by-model, rate-limited, internal], description: What is wrong with it., examples: [malformed-request] }
+        detail: { type: string, description: "What is wrong with it, for people.", examples: [Not an IANA time zone.] }
+
+  examples:
+    createOrganization.not-found:
+      summary: May not create organizations
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "You may not create organizations.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    getOrganization.not-found:
+      summary: No such organization
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no organization with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    updateOrganization.not-allowed:
+      summary: May not change it
+      value: { type: "https://api.sagamento.com/problems/not-allowed", title: "You may not do this", status: 403, code: "not-allowed", detail: "You may read this organization but not change its profile.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    updateOrganization.not-found:
+      summary: No such organization
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no organization with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    listOrganizationStations.malformed-request:
+      summary: Call letters malformed
+      value: { type: "https://api.sagamento.com/problems/malformed-request", title: "The request is malformed", status: 400, code: "malformed-request", detail: "callLetters: 1 to 8 capital letters or digits.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    listOrganizationStations.not-found:
+      summary: No such organization
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no organization with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    getOrganizationAllowedActions.not-found:
+      summary: No such organization
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no organization with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    createStation.conflict:
+      summary: Call letters taken
+      value: { type: "https://api.sagamento.com/problems/conflict", title: "This conflicts with the current state", status: 409, code: "conflict", detail: "Another station in this organization has these call letters.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182", errors: [{ pointer: "/callLetters", code: "conflict" }] }
+    createStation.not-allowed:
+      summary: May not create stations here
+      value: { type: "https://api.sagamento.com/problems/not-allowed", title: "You may not do this", status: 403, code: "not-allowed", detail: "You may read this organization but not create stations in it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    createStation.not-found:
+      summary: No such organization
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no organization with this organizationId, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    getStation.not-found:
+      summary: No such station
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no station with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    updateStation.conflict:
+      summary: Call letters taken
+      value: { type: "https://api.sagamento.com/problems/conflict", title: "This conflicts with the current state", status: 409, code: "conflict", detail: "Another station in this organization has these call letters.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182", errors: [{ pointer: "/callLetters", code: "conflict" }] }
+    updateStation.not-allowed:
+      summary: May not change it
+      value: { type: "https://api.sagamento.com/problems/not-allowed", title: "You may not do this", status: 403, code: "not-allowed", detail: "You may read this station but not change these fields.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    updateStation.not-found:
+      summary: No such station
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no station with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    getStationAllowedActions.not-found:
+      summary: No such station
+      value: { type: "https://api.sagamento.com/problems/not-found", title: "Not found", status: 404, code: "not-found", detail: "There is no station with this ID, or you may not read it.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    listMyStations.malformed-request:
+      summary: Cursor malformed
+      value: { type: "https://api.sagamento.com/problems/malformed-request", title: "The request is malformed", status: 400, code: "malformed-request", detail: "cursor isn't valid.", instance: "urn:uuid:0193a5e2-6d3e-7f40-ab5c-3d4e5f607182" }
+    problem.internal:
+      summary: Something went wrong on our side
+      value: { type: "https://api.sagamento.com/problems/internal", title: Something went wrong on our side, status: 500, code: internal, detail: "Something went wrong on our side. Try again; if it keeps happening, send us the instance.", instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.rate-limited:
+      summary: Too many requests
+      value: { type: "https://api.sagamento.com/problems/rate-limited", title: Too many requests, status: 429, code: rate-limited, detail: "Too many requests. Wait for the time in Retry-After, then try again.", instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.not-signed-in:
+      summary: Not signed in
+      value: { type: "https://api.sagamento.com/problems/not-signed-in", title: Sign in to do this, status: 401, code: not-signed-in, detail: The request has no valid access token., instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.malformed-request:
+      summary: The request is malformed
+      value: { type: "https://api.sagamento.com/problems/malformed-request", title: The request is malformed, status: 400, code: malformed-request, detail: The body isn't valid JSON., instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.idempotency-key-required:
+      summary: No Idempotency-Key
+      value: { type: "https://api.sagamento.com/problems/idempotency-key-required", title: This request needs an Idempotency-Key header, status: 400, code: idempotency-key-required, detail: Send an Idempotency-Key header with every POST and PATCH., instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.idempotency-key-reused:
+      summary: Idempotency-Key used for another request
+      value: { type: "https://api.sagamento.com/problems/idempotency-key-reused", title: This Idempotency-Key was used for a different request, status: 422, code: idempotency-key-reused, detail: This Idempotency-Key was used with a different request. Use a new key for a new change., instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.request-in-progress:
+      summary: The same request is still running
+      value: { type: "https://api.sagamento.com/problems/request-in-progress", title: A request with this Idempotency-Key is still running, status: 409, code: request-in-progress, detail: A request with this Idempotency-Key hasn't finished. Try again in a moment., instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.payload-too-large:
+      summary: The body is too large
+      value: { type: "https://api.sagamento.com/problems/payload-too-large", title: The request body is too large, status: 413, code: payload-too-large, detail: The request body is larger than this operation accepts., instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }
+    problem.unsupported-media-type:
+      summary: Not JSON
+      value: { type: "https://api.sagamento.com/problems/unsupported-media-type", title: This content type isn't supported here, status: 415, code: unsupported-media-type, detail: "Send the body as application/json.", instance: "urn:uuid:0193a5c8-7d2e-7c4f-9b1a-3e5f6a7b8c9d" }

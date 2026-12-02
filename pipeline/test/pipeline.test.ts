@@ -130,8 +130,9 @@ describe("the data types (platform-api api-0005)", () => {
 
   it("are the specs' named schemas, and nothing the generators make", () => {
     expect(dataTypes(stationsDoc)).toEqual([
-      "AllowedActions", "CallLetters", "Name", "NewOrganization", "NewStation", "Organization",
-      "OrganizationChanges", "PostalAddress", "Station", "StationChanges", "StationPage", "Website",
+      "AllowedActions", "CallLetters", "Locale", "Name", "NewOrganization", "NewStation", "Organization",
+      "OrganizationChanges", "PostalAddress", "Problem", "ProblemField", "Station", "StationChanges",
+      "StationPage", "TimeZone", "Website",
     ]);
   });
 
@@ -140,12 +141,12 @@ describe("the data types (platform-api api-0005)", () => {
     expect(code).toContain("create(body: t.NewStation): Promise<t.Station>");
     expect(code).toContain("list(organizationId: string, query?: { callLetters?: t.CallLetters }): AsyncGenerator<t.Station, void, undefined>");
     expect(code).not.toMatch(/t\.\w+(Data|Response|Responses|Error|Errors)\b/);
-    expect(emitTypeScriptTypes(stationsDoc)).toContain("  PostalAddress,\n  Station,\n");
+    expect(emitTypeScriptTypes(stationsDoc)).toContain("  PostalAddress,\n  Problem,\n");
   });
 
   it("export a Python model for each object type, and none for a plain alias", () => {
     const models = emitPythonModels(stationsDoc);
-    expect(models).toContain('"PostalAddress", "Station"');
+    expect(models).toContain('"PostalAddress", "Problem"');
     expect(models).not.toContain('"CallLetters"');
   });
 

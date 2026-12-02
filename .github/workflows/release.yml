@@ -10,10 +10,14 @@
 #   2. The version, by machine: the spec diff (oasdiff), each language's
 #      public surface (api-extractor, griffe) and the packages' content,
 #      against the last release. Nothing changed: nothing is released.
-#   3. npm, then PyPI (its own job, on x86), by trusted publishing: no token
+#   3. Every operation's sample in every language, from the teams'
+#      examples, compiled against the npm package and type-checked against
+#      the wheel about to be published, the curl ones checked against the
+#      spec (platform-api api-0006 D5). One that fails stops the release here.
+#   4. npm, then PyPI (its own job, on x86), by trusted publishing: no token
 #      exists. Each skips a version it already has, so a failed run can
 #      simply run again.
-#   4. The GitHub release v<version> is the record (D3), made last: its
+#   5. The GitHub release v<version> is the record (D3), made last: its
 #      specs, its surfaces and its packages, which the next run compares
 #      against. It is made as the platform's release App
 #      sagamento-release (platform ADR 0096), since the tag rule lets only
@@ -21,7 +25,7 @@
 #      App's JWT with its key in KMS
 #      (trigger/src/token.ts), for a token that may only write this
 #      repository's contents, for an hour.
-#   5. The developer site (D5; platform-api api-0004), last, from the
+#   6. The developer site (D5; platform-api api-0004), last, from the
 #      release's own files on its GitHub release, so its pages describe
 #      exactly what was released. A run that releases nothing rebuilds the
 #      latest addresses from the last release. Every page is checked in
@@ -104,6 +108,13 @@ jobs:
           sed -i "s/^version = \"0.0.0\"$/version = \"$VERSION\"/" python/pyproject.toml
           grep -q "^version = \"$VERSION\"$" python/pyproject.toml
           python -m build python --outdir python/dist
+      - name: Every sample, against the packages being released (platform-api api-0006 D5)
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node pipeline/src/cli.ts samples
+          scripts/check-samples.sh "build/sagamento-$VERSION.tgz" "python/dist/sagamento-$VERSION-py3-none-any.whl"
 
       - name: npm
         if: steps.version.outputs.version != ''
@@ -126,6 +137,7 @@ jobs:
             build/openapi.json
             build/specs.json
             build/notes.md
+            build/samples.json
             build/surface/typescript.api.md
             build/sagamento-*.tgz
             python/dist/
