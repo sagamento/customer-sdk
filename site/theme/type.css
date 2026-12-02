@@ -76,3 +76,35 @@ pre code {
   padding: 0;
   font-size: inherit;
 }
+
+/* Code colours on our own pages, by role (tokens.css): highlight.js's
+   classes, given when the page is built (src/highlight.ts). Anything not
+   named here (names, titles, properties) is text. */
+pre code {
+  color: var(--sg-code-text);
+}
+
+.hljs-comment {
+  color: var(--sg-code-comment);
+}
+
+.hljs-punctuation,
+.hljs-operator {
+  color: var(--sg-code-punctuation);
+}
+
+.hljs-string,
+.hljs-regexp {
+  color: var(--sg-code-string);
+}
+
+.hljs-keyword,
+.hljs-literal,
+.hljs-built_in,
+.hljs-type {
+  color: var(--sg-code-keyword);
+}
+
+.hljs-number {
+  color: var(--sg-code-number);
+}

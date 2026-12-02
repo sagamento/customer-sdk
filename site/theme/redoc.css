@@ -3,7 +3,7 @@
    there (its Markdown text from --font-family-base, and so on). Setting the
    base ones on :root points all of them at the site's (tokens.css), which
    follow the reader's system like every other page. HTTP method badges
-   and syntax colours stay Redoc's: they carry meaning, not style. */
+   stay Redoc's: they carry meaning, not style. */
 
 :root {
   --font-family-base: var(--sg-font);
@@ -85,4 +85,32 @@
   --panel-samples-bg-color: var(--sg-bg-raised);
   --panel-samples-body-bg-color: var(--sg-bg-raised);
   --panel-samples-text-color: var(--sg-fg);
+
+  /* Code (tokens.css's six roles). Redoc colours each token with one of
+     these; a token it doesn't name, punctuation among them, takes the code
+     block's text colour. */
+  --code-block-tokens-default-color: var(--sg-code-text);
+  --code-block-tokens-comment-color: var(--sg-code-comment);
+  --code-block-tokens-property-color: var(--sg-code-text);
+  --code-block-tokens-property-string-color: var(--sg-code-text);
+  --code-block-tokens-attr-name-color: var(--sg-code-text);
+  --code-block-tokens-tag-color: var(--sg-code-text);
+  --code-block-tokens-variable-color: var(--sg-code-text);
+  --code-block-tokens-function-color: var(--sg-code-text);
+  --code-block-tokens-link-color: var(--sg-code-text);
+  --code-block-tokens-operator-color: var(--sg-code-punctuation);
+  --code-block-tokens-string-color: var(--sg-code-string);
+  --code-block-tokens-selector-color: var(--sg-code-string);
+  --code-block-tokens-keyword-color: var(--sg-code-keyword);
+  --code-block-tokens-boolean-color: var(--sg-code-keyword);
+  --code-block-tokens-class-name-color: var(--sg-code-keyword);
+  --code-block-tokens-number-color: var(--sg-code-number);
+  --code-block-tokens-punctuation-color: var(--sg-code-punctuation);
+  --schemas-property-name-text-color: var(--sg-code-text);
+}
+
+/* A key in a JSON sample is marked both property and string, and Redoc's
+   string rule comes later; a key is text, as on every other page. */
+#redoc .token.property {
+  color: var(--sg-code-text);
 }

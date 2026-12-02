@@ -3,7 +3,8 @@
 // policy blocked anything, a page threw, a request failed, a reference
 // didn't render, or a link leads nowhere. Then it measures one page of each
 // kind, light and dark, and fails if the references don't look like our own
-// pages (api-0004 D3): the values in theme/tokens.css are the only ones.
+// pages, if code isn't coloured by tokens.css's roles, or if the code font
+// didn't load (api-0004 D3): the values in theme/tokens.css are the only ones.
 //
 //   node site/src/check.ts <dir> <policy> <reference-pages-policy>
 //
@@ -93,7 +94,10 @@ async function brokenLinks(dir: string, links: Map<string, string>): Promise<str
 // standard; a part the page no longer has means the tool changed its markup.
 type Part = "text" | "heading" | "subheading" | "code" | "link";
 const OURS = "our pages";
-const SAMPLES: Record<string, { path: string; parts: Partial<Record<Part, string>> }> = {
+// Code tokens on the same pages, by role: each must be its role's colour in
+// tokens.css (--sg-code-<role>).
+type Role = "text" | "punctuation" | "string" | "keyword" | "number";
+const SAMPLES: Record<string, { path: string; parts: Partial<Record<Part, string>>; tokens: Partial<Record<Role, string>> }> = {
   [OURS]: {
     path: "/sdk/typescript/",
     parts: {
@@ -103,18 +107,22 @@ const SAMPLES: Record<string, { path: string; parts: Partial<Record<Part, string
       code: "main pre",
       link: "main > p:not(.release-note) a",
     },
+    tokens: { punctuation: "main pre .hljs-punctuation", string: "main pre .hljs-string", keyword: "main pre .hljs-keyword" },
   },
   "the REST reference (Redoc)": {
     path: "/reference/",
     parts: { text: "[data-component-name='Markdown/Markdown'] p", heading: "#redoc h1" },
+    tokens: { text: "#redoc .token.property", string: "#redoc .token.string:not(.property)", number: "#redoc .token.number" },
   },
   "the TypeScript reference (TypeDoc)": {
     path: "/sdk/typescript/api/classes/Sagamento.html",
     parts: { text: ".tsd-typography p", heading: ".col-content h1", subheading: ".col-content h2", code: ".tsd-signature", link: ".col-content a" },
+    tokens: { text: ".tsd-signature .tsd-kind-parameter", punctuation: ".tsd-signature-symbol", keyword: ".tsd-signature-type" },
   },
   "the Python reference (pdoc)": {
     path: "/sdk/python/api/sagamento.html",
-    parts: { text: "main.pdoc .docstring p", heading: "main.pdoc h1", code: "main.pdoc pre", link: "main.pdoc a" },
+    parts: { text: "main.pdoc .docstring p", heading: "main.pdoc h1", code: "main.pdoc pre", link: "main.pdoc a:not(.pdoc-code *)" },
+    tokens: { text: ".pdoc-code .n", punctuation: ".pdoc-code .p", string: ".pdoc-code .s1", keyword: ".pdoc-code .kc", number: ".pdoc-code .mf" },
   },
 };
 const TEXT = ["fontFamily", "fontSize", "lineHeight", "fontWeight", "color"];
@@ -149,6 +157,25 @@ async function look(browser: Browser): Promise<string[]> {
           ),
         { selectors, props: MEASURED as Record<string, string[]> },
       );
+      if (sample.path === "/reference/") await page.waitForSelector("#redoc .token.number", { timeout: 15000 }).catch(() => undefined);
+      const code = await page.evaluate(async (tokens) => {
+        await document.fonts.ready;
+        // A role's colour as the browser resolves it, through tokens.css. The
+        // object model sets the probe's colour: the policy allows that.
+        const probe = document.body.appendChild(document.createElement("span"));
+        const results = Object.entries(tokens).map(([role, selector]) => {
+          probe.style.color = `var(--sg-code-${role})`;
+          const element = document.querySelector(selector);
+          return { role, selector, expected: getComputedStyle(probe).color, actual: element ? getComputedStyle(element).color : null };
+        });
+        probe.remove();
+        return { results, font: document.fonts.check('1em "Source Code Pro"') && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "Source Code Pro" && f.status === "loaded") };
+      }, sample.tokens);
+      for (const { role, selector, expected, actual } of code.results) {
+        if (actual === null) problems.push(`${colorScheme}: ${kind} has no ${role} token at ${selector} (${sample.path}): the tool changed its markup`);
+        else if (actual !== expected) problems.push(`${colorScheme}: ${kind}'s ${role} in code is ${actual}, tokens.css's is ${expected} (${sample.path} ${selector})`);
+      }
+      if (!code.font) problems.push(`${colorScheme}: ${kind} didn't load Source Code Pro (${sample.path})`);
       await page.close();
     }
     await context.close();

@@ -55,6 +55,12 @@
   color: var(--sg-accent-hover);
 }
 
+/* A type in code links to its page and is coloured as a type, like
+   TypeDoc's. */
+.pdoc .pdoc-code a {
+  color: var(--sg-code-keyword);
+}
+
 .pdoc code,
 .pdoc pre,
 .pdoc .attr {
