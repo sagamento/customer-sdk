@@ -19,10 +19,10 @@ import { basename, join, resolve as resolvePath } from "node:path";
 import { emitPython, emitPythonModels } from "./emit-python.ts";
 import { emitTypeScript, emitTypeScriptTypes } from "./emit-typescript.ts";
 import { fromBytes, liveSpecs } from "./live-specs.ts";
-import { merge, stamp, UNRELEASED, type Document, type LiveSpec } from "./merge.ts";
+import { merge, openApi, stamp, UNRELEASED, type Document, type LiveSpec } from "./merge.ts";
 import { normalize } from "./normalize.ts";
 import { writeRelease } from "./release.ts";
-import { resources } from "./resources.ts";
+import { resources } from "@sagamento/api-conventions";
 
 const ROOT = resolvePath(import.meta.dirname, "../..");
 const BUILD = join(ROOT, "build");
@@ -30,7 +30,7 @@ const BUILD = join(ROOT, "build");
 async function assemble(from: string | undefined): Promise<void> {
   const specs = from ? await fromFolder(from) : await liveSpecs();
   const merged = merge(specs);
-  resources(merged); // refuse a document the SDK can't name before anything is generated
+  resources(openApi(merged)); // refuse a document the SDK can't name before anything is generated
   await mkdir(BUILD, { recursive: true });
   await writeFile(join(BUILD, "openapi.json"), JSON.stringify(merged, null, 2) + "\n");
   const record = specs.map(({ stack, key, sha256 }) => ({ stack, key, sha256 }));
@@ -51,7 +51,7 @@ async function fromFolder(dir: string): Promise<LiveSpec[]> {
 
 async function emitResources(): Promise<void> {
   const merged = JSON.parse(await readFile(join(BUILD, "openapi.json"), "utf8")) as Document;
-  const root = resources(merged);
+  const root = resources(openApi(merged));
   await writeFile(join(ROOT, "typescript/src/resources.gen.ts"), emitTypeScript(root, merged));
   await writeFile(join(ROOT, "typescript/src/types.gen.ts"), emitTypeScriptTypes(merged));
   await writeFile(join(ROOT, "python/src/sagamento/resources.py"), emitPython(root, merged));

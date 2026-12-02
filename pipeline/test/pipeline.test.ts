@@ -1,14 +1,15 @@
-// The merge (D11), the naming rule (D13) and the pointer checks (D2).
+// The merge (D11), the SDK's shape from the naming rule (D13; the rule
+// itself is tested in @sagamento/api-conventions) and the pointer checks (D2).
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { fromBytes, pointer } from "../src/live-specs.ts";
-import { merge, stamp, UNRELEASED, type Document, type LiveSpec } from "../src/merge.ts";
+import { merge, openApi, stamp, UNRELEASED, type Document, type LiveSpec } from "../src/merge.ts";
 import { emitPythonModels } from "../src/emit-python.ts";
 import { emitTypeScript, emitTypeScriptTypes } from "../src/emit-typescript.ts";
-import { dotted, resources, type Group } from "../src/resources.ts";
+import { dotted, resources, type Group } from "@sagamento/api-conventions";
 import { dataTypes } from "../src/types.ts";
 
 const stations = parse(readFileSync(new URL("./fixtures/stations.yaml", import.meta.url), "utf8")) as Document;
@@ -70,7 +71,7 @@ describe("merge", () => {
 
 describe("the resource shape", () => {
   it("follows the URL for the stations spec", () => {
-    expect(shape(resources(merge([spec("stations", stations)])))).toEqual([
+    expect(shape(resources(openApi(merge([spec("stations", stations)]))))).toEqual([
       "api.me.stations.list()",
       "api.organizations.get(organizationId)",
       "api.organizations.create()",
@@ -82,33 +83,6 @@ describe("the resource shape", () => {
       "api.stations.update(stationId)",
       "api.stations.allowedActions.get(stationId)",
     ]);
-  });
-
-  it("stops when two operations would get the same name", () => {
-    const doc = minimal({
-      "/v1/a/{aId}": { parameters: [id("aId")], get: { operationId: "readA", responses: ok() } },
-      "/v1/a": { get: { operationId: "readAll", responses: ok() } },
-    });
-    expect(() => resources(doc)).toThrow("would both be api.a.get");
-  });
-
-  it("stops on a page that can't be followed", () => {
-    const doc = minimal({ "/v1/a": { get: { operationId: "listA", responses: ok(page) } } });
-    expect(() => resources(doc)).toThrow("takes no cursor");
-  });
-
-  it("stops on a verb path", () => {
-    const doc = minimal({ "/v1/a/{aId}": { parameters: [id("aId")], post: { operationId: "startA", responses: ok() } } });
-    expect(() => resources(doc)).toThrow("POST goes to a collection");
-  });
-
-  it("stops on a child that would hide a verb", () => {
-    const doc = minimal({ "/v1/a/{aId}/list": { parameters: [id("aId")], get: { operationId: "readList", responses: ok() } } });
-    expect(() => resources(doc)).toThrow("would hide a verb");
-  });
-
-  it("stops on a path outside /v1", () => {
-    expect(() => resources(minimal({ "/v2/a": {} }))).toThrow("only /v1");
   });
 });
 
@@ -162,7 +136,7 @@ describe("the data types (platform-api api-0005)", () => {
   });
 
   it("type every TypeScript method by those names, never the generator's", () => {
-    const code = emitTypeScript(resources(stationsDoc), stationsDoc);
+    const code = emitTypeScript(resources(openApi(stationsDoc)), stationsDoc);
     expect(code).toContain("create(body: t.NewStation): Promise<t.Station>");
     expect(code).toContain("list(organizationId: string, query?: { callLetters?: t.CallLetters }): AsyncGenerator<t.Station, void, undefined>");
     expect(code).not.toMatch(/t\.\w+(Data|Response|Responses|Error|Errors)\b/);
@@ -177,9 +151,9 @@ describe("the data types (platform-api api-0005)", () => {
 
   it("stop on a body, response or page with no name", () => {
     const inline = minimal({ "/v1/a": { post: { operationId: "createA", requestBody: { content: { "application/json": { schema: { type: "object" } } } }, responses: ok({ $ref: "#/components/schemas/A" }) } } }, { schemas: { A: { type: "object" } } });
-    expect(() => emitTypeScript(resources(inline), inline)).toThrow("POST /v1/a: its request body must be a named schema");
-    const answer = minimal({ "/v1/a/{aId}": { get: { operationId: "getA", parameters: [id("aId")], responses: ok({ type: "object" }) } } });
-    expect(() => emitTypeScript(resources(answer), answer)).toThrow("GET /v1/a/{aId}: its response must be a named schema");
+    expect(() => emitTypeScript(resources(openApi(inline)), inline)).toThrow("POST /v1/a: its request body must be a named schema");
+    const answer = minimal({ "/v1/a": { get: { operationId: "getA", responses: ok({ type: "object" }) } } });
+    expect(() => emitTypeScript(resources(openApi(answer)), answer)).toThrow("GET /v1/a: its response must be a named schema");
   });
 
   it("stop on a schema name that isn't PascalCase", () => {
