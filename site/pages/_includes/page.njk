@@ -1,0 +1,16 @@
+---
+layout: base.njk
+---
+  <main class="page">
+{%- if not noRelease %}
+    <p class="release-note">
+      {%- if site.latest %}
+      The latest release, <strong>sagamento {{ site.version }}</strong>. Its permanent address is <a href="/releases/{{ site.version }}{{ page.url }}">/releases/{{ site.version }}{{ page.url }}</a>.
+      {%- else %}
+      <strong>sagamento {{ site.version }}</strong>. This page never changes. <a href="{{ page.url }}">The latest release</a> may be newer.
+      {%- endif %}
+    </p>
+{%- endif %}
+{{ content | safe }}
+  </main>
+{% include "footer.njk" %}

@@ -9,7 +9,7 @@
 #         before any release. Then the version the next release would get,
 #         by the same comparison release.yml makes, so a breaking change
 #         also fails here first.
-#   site  the developer site's tests; then every sample compiled and
+#   site  the developer site's tests; then every sample and the guides' code compiled and
 #         type-checked against the test fixture's packages (platform-api
 #         api-0006 D5), and the site built from them, as release.yml builds
 #         it from a release's,
@@ -91,7 +91,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
       - run: npm ci --prefix generators
-      - run: pip install -r generators/requirements.txt
+      - run: pip install -r generators/requirements.txt -r python/requirements-test.txt
       - name: The site's own tests
         working-directory: site
         run: npx tsc -p tsconfig.json && npx vitest run
@@ -102,12 +102,12 @@ jobs:
           cp build/openapi.json build/release/
           (cd typescript && npx tsc -p tsconfig.build.json && npm pack --pack-destination ../build/release)
           python -m build python --wheel --outdir build/release
-          pip install build/release/sagamento-0.0.0-py3-none-any.whl
           echo '[{"version": "0.0.0", "published": "2026-01-01"}]' > build/releases.json
-      - name: Every sample, against the fixture's packages (platform-api api-0006 D5)
+      - name: Every sample and the guides' code, against the fixture's packages (platform-api api-0006 D5)
         run: |
           scripts/samples.sh
           scripts/check-samples.sh build/release/sagamento-0.0.0.tgz build/release/sagamento-0.0.0-py3-none-any.whl
+          cp build/samples.json build/release/
       - name: The site
         run: scripts/site.sh build/release 0.0.0 build/releases.json
       - name: Every page in Chromium, under the live site's security policy
@@ -116,11 +116,9 @@ jobs:
           # A path without an extension is redirected by CloudFront itself
           # (viewer-request.js), never read from the bucket, so its answer
           # carries the path's policy even before the site has any files.
-          policy() { curl -sSI "https://developer.sagamento.com$1" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip'; }
-          site="$(policy /policy)"
-          reference="$(policy /reference/policy)"
-          [ -n "$site" ] && [ -n "$reference" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
-          node site/src/check.ts build/site "$site" "$reference"
+          policy="$(curl -sSI https://developer.sagamento.com/policy | tr -d '\r' | sed -n 's/^content-security-policy: //Ip')"
+          [ -n "$policy" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
+          node site/src/check.ts build/site "$policy"
 
   live:
     runs-on: ubuntu-24.04-arm

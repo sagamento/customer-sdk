@@ -29,9 +29,9 @@
 #      App's JWT with its key in KMS
 #      (trigger/src/token.ts), for a token that may only write this
 #      repository's contents, for an hour.
-#   6. The developer site (D5; platform-api api-0004), last, from the
-#      release's own files on its GitHub release, so its pages describe
-#      exactly what was released. A run that releases nothing rebuilds the
+#   6. The developer site (D5; platform-api api-0004, api-0006), last,
+#      from the release's own spec and samples on its GitHub release, so its
+#      pages describe exactly what was released. A run that releases nothing rebuilds the
 #      latest addresses from the last release. Every page is checked in
 #      Chromium under the live site's security policy before upload.
 name: release
@@ -235,16 +235,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            generators/package-lock.json
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
+          cache-dependency-path: package-lock.json
       - run: npm ci
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # @sagamento packages from GitHub Packages
-      - run: npm ci --prefix generators
       - name: The release, and every release before it
         id: release
         run: |
@@ -252,10 +246,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir -p build/release
           gh release download "v$version" --repo "$GITHUB_REPOSITORY" --dir build/release \
-            --pattern openapi.json --pattern "sagamento-$version.tgz" --pattern "sagamento-$version-py3-none-any.whl"
+            --pattern openapi.json --pattern samples.json
           gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName,publishedAt \
             --jq '[.[] | {version: (.tagName | ltrimstr("v")), published: (.publishedAt[:10])}]' > build/releases.json
-      - run: pip install -r generators/requirements.txt "build/release/sagamento-${{ steps.release.outputs.version }}-py3-none-any.whl"
       - name: The site
         run: scripts/site.sh build/release "${{ steps.release.outputs.version }}" build/releases.json
       - name: Every page in Chromium, under the live site's security policy
@@ -264,11 +257,9 @@ jobs:
           # A path without an extension is redirected by CloudFront itself
           # (viewer-request.js), never read from the bucket, so its answer
           # carries the path's policy even before the site has any files.
-          policy() { curl -sSI "https://developer.sagamento.com$1" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip'; }
-          site="$(policy /policy)"
-          reference="$(policy /reference/policy)"
-          [ -n "$site" ] && [ -n "$reference" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
-          node site/src/check.ts build/site "$site" "$reference"
+          policy="$(curl -sSI https://developer.sagamento.com/policy | tr -d '\r' | sed -n 's/^content-security-policy: //Ip')"
+          [ -n "$policy" ] || { echo "::error::developer.sagamento.com sent no Content-Security-Policy"; exit 1; }
+          node site/src/check.ts build/site "$policy"
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::804170663926:role/broadcast-platform-developer-site-release

@@ -1,0 +1,13 @@
+---
+layout: base.njk
+languages: true
+---
+  <div class="docs">
+{% include "menu.njk" %}
+    <main class="guide">
+      <article>
+{{ content | safe }}
+      </article>
+{% include "footer.njk" %}
+    </main>
+  </div>

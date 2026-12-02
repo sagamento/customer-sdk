@@ -1,0 +1,130 @@
+---
+layout: base.njk
+title: API reference · Sagamento developers
+description: Every object and method of the Sagamento API, with a sample in TypeScript, JavaScript, Python and curl.
+languages: true
+---
+{#- One page (platform-api api-0006 D2–D4): src/reference.ts builds its
+    content from the release's spec and samples; this only lays it out.
+    Anything per language carries data-for, which the language switch
+    shows or hides (theme/site.css). #}
+{%- macro perLanguage(values) -%}
+{%- for language in site.languages %}<span data-for="{{ language.id }}">{{ values[language.id] }}</span>{% endfor -%}
+{%- endmacro -%}
+
+{%- macro fieldList(fields) -%}
+<ul class="fields">
+{%- for field in fields %}
+  <li>
+    <div class="field"><code>{{ perLanguage(field.name) }}</code><span class="type">{{ perLanguage(field.type) }}</span>{% if field.required %}<span class="required">Required</span>{% endif %}</div>
+{%- if field.description %}
+    <p>{{ field.description | safe }}</p>
+{%- endif %}
+{%- if field.children.length %}
+    <details class="children">
+      <summary>{{ field.children.length }} field{{ "" if field.children.length == 1 else "s" }}</summary>
+      {{ fieldList(field.children) }}
+    </details>
+{%- endif %}
+  </li>
+{%- endfor %}
+</ul>
+{%- endmacro -%}
+
+{%- macro panel(heading, aside, body) -%}
+<section class="panel">
+  <header><span class="panel-title">{{ heading }}</span><span>{{ aside | safe }}</span></header>
+  {{ body | safe }}
+</section>
+{%- endmacro -%}
+
+  <div class="docs">
+{% include "menu.njk" %}
+    <main class="reference">
+{%- for section in reference.sections %}
+      <section class="resource" aria-labelledby="{{ section.id }}">
+        <h1 id="{{ section.id }}">{{ section.title }}</h1>
+{%- for object in section.objects %}
+        <section class="method" id="{{ object.id }}">
+          <div class="method-text">
+            <h2>{{ object.title }}</h2>
+{%- if object.description %}
+            <p class="method-lede">{{ object.description | safe }}</p>
+{%- endif %}
+            <h3>Fields</h3>
+            {{ fieldList(object.fields) }}
+          </div>
+          <div class="method-code">
+            {{ panel(object.title, "", '<pre><code>' + object.example + '</code></pre>') }}
+          </div>
+        </section>
+{%- endfor %}
+{%- for method in section.methods %}
+        <section class="method" id="{{ method.id }}">
+          <div class="method-text">
+            <h2>{{ method.title }}</h2>
+            <p class="endpoint"><span class="verb">{{ method.method }}</span> <span>{{ method.path }}</span></p>
+{%- if method.description %}
+            <p class="method-lede">{{ method.description | safe }}</p>
+{%- endif %}
+{%- if method.pathParameters.length %}
+            <h3>Path parameters</h3>
+            {{ fieldList(method.pathParameters) }}
+{%- endif %}
+{%- if method.query.length %}
+            <h3>Query parameters</h3>
+            {{ fieldList(method.query) }}
+{%- endif %}
+{%- if method.body.length %}
+            <h3>Body</h3>
+            {{ fieldList(method.body) }}
+{%- endif %}
+{%- if method.headers.length %}
+            <h3>Headers</h3>
+            <ul class="fields">
+{%- for header in method.headers %}
+              <li>
+                <div class="field"><code>{{ header.field.name.curl }}</code><span class="type">{{ perLanguage(header.field.type) }}</span>{% if header.field.required %}<span class="required" data-for="curl">Required</span>{% endif %}</div>
+                <p>{% if header.sdkSends %}<span data-for="typescript javascript python">The SDK sends a new one with each call, and the same one on each retry of it. </span>{% endif %}{{ header.field.description | safe }}</p>
+              </li>
+{%- endfor %}
+            </ul>
+{%- endif %}
+            <h3>Returns</h3>
+            <p class="returns">
+{%- if method.returns.list %}
+              <span data-for="typescript javascript python">Each {% if method.returns.object %}<a href="#{{ method.returns.object.id }}">{{ method.returns.object.title }}</a>{% else %}item{% endif %}, one by one: the SDK fetches the pages.</span>
+              <span data-for="curl">One page: <code>items</code>, and <code>nextCursor</code> to send as <code>cursor</code> for the next, or <code>null</code> after the last.</span>
+{%- else %}
+              {{ method.returns.description | safe }}{% if method.returns.object %}: a <a href="#{{ method.returns.object.id }}">{{ method.returns.object.title }}</a> object{% endif %}.
+{%- endif %}
+            </p>
+{%- if method.errors.length %}
+            <h3>Errors</h3>
+            <ul class="errors">
+{%- for error in method.errors %}
+              <li>
+                <details>
+                  <summary><span class="status">{{ error.status }}</span><span><code>{{ error.code }}</code><span class="error-title">{{ error.title }}</span></span></summary>
+                  <p>{{ error.description | safe }}</p>
+                </details>
+              </li>
+{%- endfor %}
+            </ul>
+            <p class="errors-note">Every error answers with a problem: <code>status</code>, <code>code</code>, <code>title</code>, <code>detail</code> and the request in <code>instance</code>.<span data-for="typescript javascript python"> The SDK raises it as <code>SagamentoError</code>. </span><a href="{{ site.base }}guides/errors/">Errors</a></p>
+{%- endif %}
+          </div>
+          <div class="method-code">
+{%- set samples %}{% for language in site.languages %}<pre data-for="{{ language.id }}"><code>{{ method.samples[language.id] | safe }}</code></pre>{% endfor %}{% endset %}
+            {{ panel(method.method + " " + method.path, perLanguage(site.languageNames), samples) }}
+{%- if method.response %}
+            {{ panel("Response", method.response.status, '<pre><code>' + method.response.html + '</code></pre>') }}
+{%- endif %}
+          </div>
+        </section>
+{%- endfor %}
+      </section>
+{%- endfor %}
+{% include "footer.njk" %}
+    </main>
+  </div>

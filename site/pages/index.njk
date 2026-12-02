@@ -1,23 +1,19 @@
 ---
-layout: layout.njk
+layout: page.njk
 title: Sagamento developers
-description: The Sagamento API's reference, and the SDKs for TypeScript and Python.
+description: The Sagamento API's reference and guides, and its SDK for TypeScript, JavaScript and Python.
 ---
     <h1>Build on Sagamento.</h1>
-    <p class="lede">One API for every part of Sagamento, and an SDK for TypeScript and Python that follows it.</p>
+    <p class="lede">One API for every part of Sagamento, and an SDK for TypeScript, JavaScript and Python that follows it.</p>
 
     <ul class="cards">
       <li>
+        <a href="{{ site.base }}guides/install/">Getting started</a>
+        <p>Install the SDK, sign in, and make your first call; then errors, paging and retries.</p>
+      </li>
+      <li>
         <a href="{{ site.base }}reference/">API reference</a>
-        <p>Every endpoint, its parameters, its responses and its errors.</p>
-      </li>
-      <li>
-        <a href="{{ site.base }}sdk/typescript/">TypeScript and JavaScript</a>
-        <p><code>npm install sagamento</code>: getting started, and <a href="{{ site.base }}sdk/typescript/api/">the SDK's reference</a>.</p>
-      </li>
-      <li>
-        <a href="{{ site.base }}sdk/python/">Python</a>
-        <p><code>pip install sagamento</code>: getting started, and <a href="{{ site.base }}sdk/python/api/">the SDK's reference</a>.</p>
+        <p>Every object and method, with a sample in TypeScript, JavaScript, Python and curl beside what it answers.</p>
       </li>
       <li>
         <a href="{{ site.base }}openapi.yaml">openapi.yaml</a>

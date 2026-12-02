@@ -1,11 +1,10 @@
 // Serves build/site as CloudFront serves the bucket (platform-infra's stack
 // platform-developer-site): a folder's index.html, a path without an
 // extension redirected to its folder, a missing file as /404.html with a
-// 404, and the site's Content-Security-Policy on every response: the
-// reference pages' own policy on theirs (api-0004 D4). For the browser
-// check (check.ts) and for looking at the site locally.
+// 404, and the site's Content-Security-Policy on every response (api-0004
+// D4). For the browser check (check.ts) and for looking at the site locally.
 //
-//   node site/src/serve.ts <dir> <port> <policy> <reference-pages-policy>
+//   node site/src/serve.ts <dir> <port> <policy>
 
 import { createServer, type Server } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -29,15 +28,7 @@ export function contentType(path: string): string {
   return TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
 }
 
-/** The REST reference's pages: the only ones whose policy allows inline styles. */
-export const REFERENCE_PAGES = /^\/(?:releases\/[^/]+\/)?reference\//;
-
-export interface Policies {
-  site: string;
-  reference: string;
-}
-
-export function serve(dir: string, port: number, policies: Policies): Promise<Server> {
+export function serve(dir: string, port: number, policy: string): Promise<Server> {
   const server = createServer(async (request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
     const last = path.slice(path.lastIndexOf("/") + 1);
@@ -46,7 +37,7 @@ export function serve(dir: string, port: number, policies: Policies): Promise<Se
       return;
     }
     const file = normalize(join(dir, path.endsWith("/") ? `${path}index.html` : path));
-    const headers = { "content-security-policy": REFERENCE_PAGES.test(path) ? policies.reference : policies.site };
+    const headers = { "content-security-policy": policy };
     try {
       if (!file.startsWith(normalize(dir))) throw new Error("outside");
       const body = await readFile(file);
@@ -60,8 +51,8 @@ export function serve(dir: string, port: number, policies: Policies): Promise<Se
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [dir, port, site, reference] = process.argv.slice(2);
-  if (!dir || !port || !site || !reference) throw new Error("usage: serve.ts <dir> <port> <policy> <reference-pages-policy>");
-  await serve(dir, Number(port), { site, reference });
+  const [dir, port, policy] = process.argv.slice(2);
+  if (!dir || !port || !policy) throw new Error("usage: serve.ts <dir> <port> <policy>");
+  await serve(dir, Number(port), policy);
   console.log(`http://127.0.0.1:${port}/`);
 }
