@@ -4,7 +4,23 @@
    this folder uses only these variables, never a colour, font or size of
    its own; a test refuses one that does. The values are the landing
    site's (sagamento/enterprise-landing-website site/styles.css), copied on
-   purpose so neither site depends on the other. */
+   purpose so neither site depends on the other.
+
+   Code is set in Source Code Pro (Adobe, SIL Open Font License 1.1: its
+   licence is served next to the font file), served from the site itself,
+   and coloured by six roles (api-0004 D3). */
+
+/* build.ts puts the font's and its licence's addresses in place of the
+   names in url(); it stops if either is missing. */
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url("source-code-pro-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Licence: url("source-code-pro-OFL.txt") */
 
 :root {
   /* Colour, light. */
@@ -18,9 +34,18 @@
   --sg-highlight: #fde7d4;
   --sg-hover: rgba(27, 26, 25, 0.05);
 
+  /* Code, by role. Text is names, keys and parameters; keyword covers
+     keywords, null/true/false and types. */
+  --sg-code-text: var(--sg-fg);
+  --sg-code-punctuation: var(--sg-muted);
+  --sg-code-comment: var(--sg-muted);
+  --sg-code-string: #2f7a12;
+  --sg-code-keyword: #1a63b8;
+  --sg-code-number: #b0480a;
+
   /* Type. */
   --sg-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --sg-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sg-font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sg-size: 1rem;
   --sg-size-small: 0.875rem;
   --sg-size-lede: 1.125rem;
@@ -58,5 +83,8 @@
     --sg-accent-hover: #fdba74;
     --sg-highlight: #3b2a1c;
     --sg-hover: rgba(241, 239, 236, 0.06);
+    --sg-code-string: #4bca2e;
+    --sg-code-keyword: #4aa8f8;
+    --sg-code-number: #f5841f;
   }
 }

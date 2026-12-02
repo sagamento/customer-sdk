@@ -21,6 +21,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import Eleventy from "@11ty/eleventy";
@@ -64,7 +65,7 @@ export async function build(o: { raw: string; spec: string; version: string; rel
   // Every page loads tokens.css (the site's one set of design values) and
   // type.css (its type) first, then its own layout or tool file.
   const urls = {
-    tokens: fileAsset(theme("tokens.css"), "css"),
+    tokens: fileAsset(withFont(theme("tokens.css"), fileAsset), "css"),
     type: fileAsset(theme("type.css"), "css"),
     css: fileAsset(theme("site.css"), "css"),
     bar: fileAsset(theme("bar.css"), "css"),
@@ -123,7 +124,7 @@ export async function build(o: { raw: string; spec: string; version: string; rel
     });
 
     // The SDK references.
-    copyPages(join(o.raw, "typescript"), join(root, "sdk/typescript/api"), { ...generated, head: head(urls.typedoc), patch: typedocFilters });
+    copyPages(join(o.raw, "typescript"), join(root, "sdk/typescript/api"), { ...generated, head: head(urls.typedoc), patch: (where, body) => typedocHighlight(where, typedocFilters(where, body)) });
     copyPages(join(o.raw, "python"), join(root, "sdk/python/api"), { ...generated, head: head(urls.pdoc) });
 
     writeFileSync(join(root, "openapi.yaml"), specYaml);
@@ -176,6 +177,32 @@ export function typedocFilters(where: string, body: Buffer): Buffer {
   const found = code.split(TYPEDOC_FILTER_SHEET).length - 1;
   if (found !== 1) throw new Error(`TypeDoc's main.js adds its filter styles ${found} times, not once: look at how it does it now`);
   return Buffer.from(code.replace(TYPEDOC_FILTER_SHEET, CONSTRUCTED_SHEET));
+}
+
+// TypeDoc colours a code block in a comment (an @example) with its own
+// theme's colours, numbered hl-0, hl-1, … in highlight.css. The SDK has none
+// yet; the day it has, the build stops so they get the site's code roles.
+export function typedocHighlight(where: string, body: Buffer): Buffer {
+  if (where === join("assets", "highlight.css") && /--(?:light|dark)-hl-\d/.test(body.toString("utf8"))) {
+    throw new Error("TypeDoc now colours code blocks in its own theme (assets/highlight.css): give them tokens.css's code roles");
+  }
+  return body;
+}
+
+const FONT = dirname(createRequire(import.meta.url).resolve("@fontsource-variable/source-code-pro/package.json"));
+
+/** tokens.css with the addresses of the code font and its licence, served from the site. */
+export function withFont(css: string, fileAsset: (body: Buffer, extension: string) => string): string {
+  const files = [
+    ["source-code-pro-latin-wght-normal.woff2", join(FONT, "files/source-code-pro-latin-wght-normal.woff2"), "woff2"],
+    ["source-code-pro-OFL.txt", join(FONT, "LICENSE"), "txt"],
+  ];
+  for (const [name, path, extension] of files) {
+    const reference = `url("${name}")`;
+    if (css.split(reference).length !== 2) throw new Error(`tokens.css names ${reference} other than once`);
+    css = css.replace(reference, `url("${fileAsset(readFileSync(path), extension)}")`);
+  }
+  return css;
 }
 
 function barHtml(version: string, tree: Tree): string {

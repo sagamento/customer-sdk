@@ -4,9 +4,10 @@
 // latest addresses at the root. Both get the global `site` from build.ts.
 
 import markdownIt from "markdown-it";
+import { highlight } from "./src/highlight.ts";
 
 export default function (eleventyConfig) {
-  eleventyConfig.setLibrary("md", markdownIt({ html: true, typographer: true }));
+  eleventyConfig.setLibrary("md", markdownIt({ html: true, typographer: true, highlight }));
 
   return {
     dir: { includes: "_includes" },

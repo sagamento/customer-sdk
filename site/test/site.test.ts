@@ -2,7 +2,8 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareVersions, typedocFilters } from "../src/build.ts";
+import { compareVersions, typedocFilters, typedocHighlight, withFont } from "../src/build.ts";
+import { highlight } from "../src/highlight.ts";
 import { externalize, hash } from "../src/externalize.ts";
 import { patchRedoc, rewriteRedocly } from "../src/redoc.ts";
 import { plan } from "../src/upload.ts";
@@ -221,5 +222,50 @@ describe("the site's stylesheets", () => {
     const css = readFileSync(join(theme, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const found = own.filter((pattern) => pattern.test(css)).map(String);
     expect(found).toEqual([]);
+  });
+});
+
+describe("highlight", () => {
+  it("marks tokens, and the punctuation highlight.js leaves plain", () => {
+    const html = highlight('const a: Array<string> = f("x", 1);', "ts");
+    expect(html).toContain('<span class="hljs-keyword">const</span>');
+    expect(html).toContain('<span class="hljs-string">&quot;x&quot;</span>');
+    expect(html).toContain('<span class="hljs-number">1</span>');
+    expect(html).toContain('<span class="hljs-punctuation">&lt;</span>');
+    expect(html).not.toMatch(/&(?:lt|quot)<\/span>|<span class="hljs-punctuation">;<\/span>[a-z]/);
+  });
+
+  it("leaves a shell command's punctuation as text", () => {
+    expect(highlight("npm install sagamento@0.1.0", "sh")).toBe("npm install sagamento@0.1.0");
+  });
+
+  it("stops at a code block in a language it doesn't know", () => {
+    expect(() => highlight("x", "cobol")).toThrow("cobol");
+    expect(() => highlight("x", "")).toThrow("no language");
+  });
+});
+
+describe("withFont", () => {
+  const css = '@font-face { src: url("source-code-pro-latin-wght-normal.woff2") } /* url("source-code-pro-OFL.txt") */';
+
+  it("serves the font and its licence from the site", () => {
+    const served: string[] = [];
+    const out = withFont(css, (_, extension) => {
+      served.push(extension);
+      return `/assets/x.${extension}`;
+    });
+    expect(served).toEqual(["woff2", "txt"]);
+    expect(out).toBe('@font-face { src: url("/assets/x.woff2") } /* url("/assets/x.txt") */');
+  });
+
+  it("stops when tokens.css doesn't name them once", () => {
+    expect(() => withFont("", () => "x")).toThrow("other than once");
+  });
+});
+
+describe("typedocHighlight", () => {
+  it("stops when TypeDoc colours code blocks in its own theme", () => {
+    expect(() => typedocHighlight("assets/highlight.css", Buffer.from(":root { --light-hl-0: #795E26; }"))).toThrow("code roles");
+    expect(String(typedocHighlight("assets/highlight.css", Buffer.from(":root { --light-code-background: #FFF; }")))).toContain("code-background");
   });
 });

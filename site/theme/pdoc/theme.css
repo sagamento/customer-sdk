@@ -16,7 +16,9 @@
   --accent: var(--sg-bg-raised);
   --accent2: var(--sg-rule);
   --nav-hover: var(--sg-hover);
-  --name: var(--sg-accent-hover);
-  --def: var(--sg-fg);
-  --annotation: var(--sg-muted);
+  /* Code roles (tokens.css): a name is text, def and class are keywords,
+     an annotation is a type. */
+  --name: var(--sg-code-text);
+  --def: var(--sg-code-keyword);
+  --annotation: var(--sg-code-keyword);
 }
