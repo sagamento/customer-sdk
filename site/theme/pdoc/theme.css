@@ -1,56 +1,22 @@
-/* pdoc in the site's colours and light and dark modes (api-0004 D3). This
-   file replaces pdoc's own theme.css: pdoc reads it from this template
-   folder (pdoc -t). pdoc keeps its own layout. */
+/* pdoc reads this file in place of its own theme.css (pdoc -t): its colour
+   variables, pointed at the site's (tokens.css), which follow the reader's
+   system like every other page. */
 
 :root {
-  --pdoc-background: #fbfaf8;
+  --pdoc-background: var(--sg-bg);
 }
 
 .pdoc {
-  --text: #1b1a19;
-  --muted: #5d5a56;
-  --link: #c2410c;
-  --link-hover: #9a3412;
-  --code: #f1eee9;
-  --active: #fde7d4;
-
-  --accent: #f1eee9;
-  --accent2: #e4e0da;
-
-  --nav-hover: rgba(0, 0, 0, 0.05);
-  --name: #9a3412;
-  --def: #1b1a19;
-  --annotation: #5d5a56;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --pdoc-background: #141312;
-  }
-
-  .pdoc {
-    --text: #f1efec;
-    --muted: #a8a39c;
-    --link: #fb923c;
-    --link-hover: #fdba74;
-    --code: #1f1d1b;
-    --active: #3b2a1c;
-
-    --accent: #1f1d1b;
-    --accent2: #2c2a28;
-
-    --nav-hover: rgba(255, 255, 255, 0.06);
-    --name: #fb923c;
-    --def: #f1efec;
-    --annotation: #a8a39c;
-  }
-}
-
-/* The site's bar sits above pdoc's page (bar.css, at least 2.75rem): pdoc's
-   fixed sidebar starts below it. */
-@media (min-width: 770px) {
-  nav.pdoc {
-    top: 2.75rem;
-    height: calc(100vh - 2.75rem);
-  }
+  --text: var(--sg-fg);
+  --muted: var(--sg-muted);
+  --link: var(--sg-accent);
+  --link-hover: var(--sg-accent-hover);
+  --code: var(--sg-bg-raised);
+  --active: var(--sg-highlight);
+  --accent: var(--sg-bg-raised);
+  --accent2: var(--sg-rule);
+  --nav-hover: var(--sg-hover);
+  --name: var(--sg-accent-hover);
+  --def: var(--sg-fg);
+  --annotation: var(--sg-muted);
 }

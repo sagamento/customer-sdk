@@ -1,0 +1,62 @@
+/* developer.sagamento.com's one set of design values (api-0004 D3, D7).
+   Every page loads this first: our own pages, the bar, and the three
+   generated references (Redoc, TypeDoc, pdoc). Every other stylesheet in
+   this folder uses only these variables, never a colour, font or size of
+   its own; a test refuses one that does. The values are the landing
+   site's (sagamento/enterprise-landing-website site/styles.css), copied on
+   purpose so neither site depends on the other. */
+
+:root {
+  /* Colour, light. */
+  --sg-bg: #fbfaf8;
+  --sg-bg-raised: #f1eee9;
+  --sg-fg: #1b1a19;
+  --sg-muted: #5d5a56;
+  --sg-rule: #e4e0da;
+  --sg-accent: #c2410c;
+  --sg-accent-hover: #9a3412;
+  --sg-highlight: #fde7d4;
+  --sg-hover: rgba(27, 26, 25, 0.05);
+
+  /* Type. */
+  --sg-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sg-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sg-size: 1rem;
+  --sg-size-small: 0.875rem;
+  --sg-size-lede: 1.125rem;
+  --sg-size-code: 0.875rem;
+  --sg-line: 1.6;
+  --sg-line-code: 1.5;
+  --sg-line-ui: 1.5;
+  --sg-line-heading: 1.25;
+  --sg-h1: 2rem;
+  --sg-h2: 1.5rem;
+  --sg-h3: 1.25rem;
+  --sg-h4: 1.0625rem;
+  --sg-weight: 400;
+  --sg-weight-strong: 600;
+  --sg-weight-heading: 700;
+  --sg-tracking-heading: -0.01em;
+
+  /* Shape and space. */
+  --sg-radius: 0.375rem;
+  --sg-measure: 42.5rem;
+  --sg-bar-height: 2.75rem;
+  --sg-gutter: 1.5rem;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sg-bg: #141312;
+    --sg-bg-raised: #1f1d1b;
+    --sg-fg: #f1efec;
+    --sg-muted: #a8a39c;
+    --sg-rule: #2c2a28;
+    --sg-accent: #fb923c;
+    --sg-accent-hover: #fdba74;
+    --sg-highlight: #3b2a1c;
+    --sg-hover: rgba(241, 239, 236, 0.06);
+  }
+}

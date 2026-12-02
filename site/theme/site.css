@@ -1,30 +1,5 @@
-/* developer.sagamento.com: our own pages (api-0004 D3). The landing site's
-   colours, type and light and dark modes, copied on purpose from
-   sagamento/enterprise-landing-website site/styles.css: nothing is loaded
-   from there, so neither site depends on the other. When the company has a
-   brand system, both sites adopt it. */
-
-:root {
-  --bg: #fbfaf8;
-  --fg: #1b1a19;
-  --muted: #5d5a56;
-  --rule: #e4e0da;
-  --accent: #c2410c;
-  --code-bg: #f1eee9;
-  --measure: 42.5rem;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141312;
-    --fg: #f1efec;
-    --muted: #a8a39c;
-    --rule: #2c2a28;
-    --accent: #fb923c;
-    --code-bg: #1f1d1b;
-  }
-}
+/* developer.sagamento.com: the layout of our own pages (api-0004 D3).
+   Values come from tokens.css and type from type.css, which load first. */
 
 *,
 *::before,
@@ -32,17 +7,7 @@
   box-sizing: border-box;
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 1.0625rem;
-  line-height: 1.6;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -52,9 +17,9 @@ body {
 main,
 .site-footer {
   width: 100%;
-  max-width: var(--measure);
+  max-width: var(--sg-measure);
   margin: 0 auto;
-  padding: 0 1.5rem;
+  padding: 0 var(--sg-gutter);
 }
 
 .site-header {
@@ -73,26 +38,25 @@ main,
 }
 
 .site-header nav a {
-  color: var(--muted);
+  color: var(--sg-muted);
   text-decoration: none;
 }
 
 .site-header nav a:hover,
 .site-header nav a[aria-current="page"] {
-  color: var(--fg);
+  color: var(--sg-fg);
 }
 
 .wordmark {
-  color: var(--fg);
-  font-weight: 700;
-  font-size: 1.125rem;
-  letter-spacing: -0.01em;
+  color: var(--sg-fg);
+  font-weight: var(--sg-weight-heading);
+  font-size: var(--sg-size-lede);
   text-decoration: none;
 }
 
 .wordmark span {
-  color: var(--muted);
-  font-weight: 400;
+  color: var(--sg-muted);
+  font-weight: var(--sg-weight);
 }
 
 main {
@@ -101,32 +65,24 @@ main {
 }
 
 h1 {
-  font-size: clamp(2rem, 5vw, 2.75rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
   margin: 0 0 1rem;
 }
 
 h2 {
-  font-size: 1.25rem;
   margin: 2.5rem 0 0.5rem;
 }
 
 .lede {
-  font-size: 1.1875rem;
-  color: var(--muted);
+  font-size: var(--sg-size-lede);
+  color: var(--sg-muted);
   margin: 0 0 2rem;
 }
 
-a {
-  color: var(--accent);
-}
-
 .release-note {
-  font-size: 0.875rem;
-  color: var(--muted);
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
+  font-size: var(--sg-size-small);
+  color: var(--sg-muted);
+  border-top: 1px solid var(--sg-rule);
+  border-bottom: 1px solid var(--sg-rule);
   padding: 0.5rem 0;
   margin: 0 0 2rem;
 }
@@ -135,41 +91,22 @@ a {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--sg-rule);
 }
 
 .cards li {
   padding: 1.25rem 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--sg-rule);
 }
 
 .cards a {
-  font-weight: 600;
+  font-weight: var(--sg-weight-strong);
   text-decoration: none;
 }
 
 .cards p {
   margin: 0.25rem 0 0;
-  color: var(--muted);
-}
-
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.9em;
-}
-
-:not(pre) > code {
-  background: var(--code-bg);
-  padding: 0.1em 0.3em;
-  border-radius: 0.25em;
-}
-
-pre {
-  background: var(--code-bg);
-  padding: 1rem 1.25rem;
-  border-radius: 0.5rem;
-  overflow-x: auto;
-  line-height: 1.5;
+  color: var(--sg-muted);
 }
 
 table {
@@ -181,20 +118,20 @@ th,
 td {
   text-align: left;
   padding: 0.5rem 0.75rem 0.5rem 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--sg-rule);
 }
 
 th {
-  font-weight: 600;
+  font-weight: var(--sg-weight-strong);
 }
 
 .site-footer {
   padding-top: 4rem;
   padding-bottom: 2rem;
-  color: var(--muted);
-  font-size: 0.875rem;
+  color: var(--sg-muted);
+  font-size: var(--sg-size-small);
 }
 
 .site-footer a {
-  color: var(--muted);
+  color: var(--sg-muted);
 }

@@ -1,39 +1,30 @@
 /* The bar above each generated reference (Redoc, TypeDoc, pdoc): a link
    home, the release, and where to find the others (api-0004 D2, D3). Its
-   classes start with sg- so they never meet the tools' own. */
+   classes start with sg- so they never meet the tools' own. Values come
+   from tokens.css. */
 
 .sg-bar {
-  --sg-bg: #fbfaf8;
-  --sg-fg: #1b1a19;
-  --sg-muted: #5d5a56;
-  --sg-rule: #e4e0da;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.25rem 1.25rem;
-  padding: 0.625rem 1.5rem;
+  padding: 0.625rem var(--sg-gutter);
   background: var(--sg-bg);
   color: var(--sg-muted);
   border-bottom: 1px solid var(--sg-rule);
-  font: 0.875rem/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--sg-font);
+  font-size: var(--sg-size-small);
+  font-weight: var(--sg-weight);
+  line-height: var(--sg-line-ui);
   position: relative;
   z-index: 10;
   /* Some tools style every <nav> (pdoc's is a fixed sidebar). */
   width: auto;
   height: auto;
-  min-height: 2.75rem;
+  min-height: var(--sg-bar-height);
   overflow: visible;
   margin: 0;
   box-sizing: border-box;
-}
-
-@media (prefers-color-scheme: dark) {
-  .sg-bar {
-    --sg-bg: #141312;
-    --sg-fg: #f1efec;
-    --sg-muted: #a8a39c;
-    --sg-rule: #2c2a28;
-  }
 }
 
 .sg-bar a {
@@ -47,6 +38,6 @@
 
 .sg-bar .sg-home {
   color: var(--sg-fg);
-  font-weight: 700;
+  font-weight: var(--sg-weight-heading);
   margin-right: auto;
 }
