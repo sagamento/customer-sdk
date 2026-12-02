@@ -12,7 +12,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1180.0",
     "@aws-sdk/client-ssm": "3.1180.0",
-    "@sagamento/api-conventions": "0.8.0",
+    "@sagamento/api-conventions": "0.9.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {

@@ -287,7 +287,7 @@ paths:
       security: [{ signedIn: [libraries:read] }]
       x-sagamento-problems: [not-found]
       responses:
-        "200": { description: The library's allowed actions, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
+        "200": { description: The library's allowed actions, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" }, example: { actions: [library.read, library.update.profile] } } } }
         "401":
           description: Unauthorized
           content:
@@ -550,7 +550,7 @@ paths:
       security: [{ signedIn: [books:read] }]
       x-sagamento-problems: [not-found]
       responses:
-        "200": { description: The book's allowed actions, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" } } } }
+        "200": { description: The book's allowed actions, content: { application/json: { schema: { $ref: "#/components/schemas/AllowedActions" }, example: { actions: [book.read, book.update.profile] } } } }
         "401":
           description: Unauthorized
           content:
@@ -803,10 +803,8 @@ components:
       properties:
         actions:
           type: array
-          description: "The actions, by name, such as `station.read`."
+          description: "The actions, by the names the access schema gives them."
           items: { type: string }
-          examples:
-            - [organization.read, station.read]
     BookPage:
       type: object
       description: "One page of the list, in ID order. Ask for the next with `nextCursor`."
