@@ -1,6 +1,5 @@
 /* developer.sagamento.com's one set of design values (api-0004 D3, D7).
-   Every page loads this first: our own pages, the bar, and the three
-   generated references (Redoc, TypeDoc, pdoc). Every other stylesheet in
+   Every page loads this first. Every other stylesheet in
    this folder uses only these variables, never a colour, font or size of
    its own; a test refuses one that does. The values are the landing
    site's (sagamento/enterprise-landing-website site/styles.css), copied on

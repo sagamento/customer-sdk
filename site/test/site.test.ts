@@ -2,106 +2,133 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareVersions, typedocFilters, typedocHighlight, withFont } from "../src/build.ts";
+import { parse } from "yaml";
+import { merge, type Document } from "../../pipeline/src/merge.ts";
+import { samples as makeSamples } from "../../pipeline/src/samples.ts";
+import { compareVersions, withFont } from "../src/build.ts";
+import { fence, guideCode } from "../src/fences.ts";
 import { highlight } from "../src/highlight.ts";
-import { externalize, hash } from "../src/externalize.ts";
-import { patchRedoc, rewriteRedocly } from "../src/redoc.ts";
+import { describe as typeOf, reference, type Sample } from "../src/reference.ts";
 import { plan } from "../src/upload.ts";
 
-const page = (head: string, body: string): string => `<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`;
-const options = { assets: "/releases/1.2.3/assets/", where: "test.html" };
+// The test API (pipeline/test/fixtures), and its samples as samples.sh
+// writes them; the Python ones are written by a script, so a stand-in.
+const fixture = parse(readFileSync(new URL("../../pipeline/test/fixtures/libraries.yaml", import.meta.url), "utf8")) as Document;
+const doc = merge([{ stack: "books", key: "books.yaml", sha256: "0".repeat(64), document: fixture }]);
+const samples: Sample[] = makeSamples(doc).samples.map((s) => ({ ...s, python: `# ${s.operationId}\n` }));
+const page = reference(doc, samples);
+const method = (id: string) => page.sections.flatMap((s) => s.methods).find((m) => m.id === id)!;
 
-describe("externalize", () => {
-  it("moves an inline script to a file, loaded from the same place", () => {
-    const code = "document.body.dataset.ready = 'yes';";
-    const result = externalize(page("", `<p>a</p><script>${code}</script><p>b</p>`), options);
-    expect(result.assets).toEqual([{ name: `${hash(code)}.js`, body: code }]);
-    expect(result.html).toContain(`<p>a</p><script src="/releases/1.2.3/assets/${hash(code)}.js"></script><p>b</p>`);
+describe("the reference", () => {
+  it("has a section for each resource, each object once, and every method", () => {
+    expect(page.sections.map((s) => [s.id, s.title])).toEqual([
+      ["books", "Books"],
+      ["libraries", "Libraries"],
+      ["me", "Me"],
+    ]);
+    expect(page.sections.flatMap((s) => s.objects.map((o) => [o.id, o.title]))).toEqual([
+      ["book-object", "The Book object"],
+      ["library-object", "The Library object"],
+    ]);
+    expect(page.sections.flatMap((s) => s.methods).length).toBe(samples.length);
   });
 
-  it("keeps a module script a module", () => {
-    const result = externalize(page("", `<script type="module">import "./x.js";</script>`), options);
-    expect(result.html).toMatch(/<script type="module" src="\/releases\/1\.2\.3\/assets\/[0-9a-f]{16}\.js"><\/script>/);
+  it("names each method by the rule, and anchors it by its address", () => {
+    const m = method("libraries-books-list");
+    expect(m.title).toBe(m.title.charAt(0).toUpperCase() + m.title.slice(1));
+    expect([m.method, m.path]).toEqual(["GET", "/v1/libraries/{libraryId}/books"]);
   });
 
-  it("moves a <style> to a linked file", () => {
-    const css = "body { margin: 0 }";
-    const result = externalize(page(`<style>${css}</style>`, ""), options);
-    expect(result.assets).toEqual([{ name: `${hash(css)}.css`, body: css }]);
-    expect(result.html).toContain(`<link rel="stylesheet" href="/releases/1.2.3/assets/${hash(css)}.css">`);
-    expect(result.html).not.toContain("<style");
+  it("gives each field its name and type in every language", () => {
+    const update = method("libraries-update");
+    const name = update.body.find((f) => f.name.typescript === "name")!;
+    expect(name.type).toEqual({ typescript: "string", javascript: "string", python: "str", curl: "string" });
+    const id = update.pathParameters[0]!;
+    expect(id.name).toEqual({ typescript: "libraryId", javascript: "libraryId", python: "library_id", curl: "libraryId" });
+    expect(id.type.python).toBe("str | UUID");
   });
 
-  it("turns style attributes into classes, with one rule each", () => {
-    const result = externalize(page("", `<div class="a" style="color: red"></div><span style="color: red"></span>`), options);
-    const className = `sa-${hash("color: red")}`;
-    expect(result.html).toContain(`<div class="a ${className}"></div><span class="${className}"></span>`);
-    expect(result.assets.map((a) => a.body)).toContain(`.${className}{color: red}\n`);
+  it("lists each method's errors from api-conventions' one list, with what each means", () => {
+    const errors = method("libraries-update").errors;
+    expect(errors.map((e) => e.code)).toContain("not-found");
+    const notFound = errors.find((e) => e.code === "not-found")!;
+    expect(notFound).toMatchObject({ status: 404, title: "Not found" });
+    expect(notFound.description).toMatch(/\.$/);
   });
 
-  it("leaves a page with nothing inline as it was, apart from what it adds", () => {
-    const result = externalize(page(`<link rel="stylesheet" href="/a.css">`, `<script src="/a.js"></script>`), {
-      ...options,
-      head: `<link rel="stylesheet" href="/bar.css">`,
-      bodyStart: `<nav class="sg-bar"></nav>`,
-    });
-    expect(result.assets).toEqual([]);
-    expect(result.html).toBe(
-      page(`<link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/bar.css">`, `<nav class="sg-bar"></nav><script src="/a.js"></script>`),
-    );
+  it("says the SDK sends the Idempotency-Key, and curl must", () => {
+    expect(method("libraries-update").headers).toEqual([expect.objectContaining({ sdkSends: true })]);
   });
 
-  it.each([
-    [`<button onclick="go()">x</button>`, "event handler"],
-    [`<a href="javascript:go()">x</a>`, "javascript:"],
-    [`<script src="https://cdn.example.com/x.js"></script>`, "another site"],
-    [`<link rel="stylesheet" href="//cdn.example.com/x.css">`, "another site"],
-    [`<img src="https://example.com/x.png">`, "another site"],
-    [`<iframe src="/x.html"></iframe>`, "no frames"],
-  ])("stops at what the policy would block: %s", (body, reason) => {
-    expect(() => externalize(page("", body), options)).toThrow(reason);
+  it("points a method at the object it returns", () => {
+    expect(method("libraries-get").returns.object).toEqual({ title: "Library", id: "library-object" });
+    expect(method("libraries-books-list").returns).toMatchObject({ list: true, object: { title: "Book", id: "book-object" } });
   });
 
-  it("allows links to other sites, and images from the page's own", () => {
-    expect(() => externalize(page("", `<a href="https://github.com/">x</a><img src="/x.png"><img src="data:image/png;base64,AA==">`), options)).not.toThrow();
+  it("colours every language's sample", () => {
+    const m = method("libraries-update");
+    expect(m.samples.typescript).toContain('<span class="hljs-keyword">const</span>');
+    expect(m.samples.javascript).toContain('<span class="hljs-keyword">const</span>');
+    expect(m.samples.curl).toContain("curl");
+  });
+
+  it("stops when the samples don't match the spec", () => {
+    expect(() => reference(doc, samples.slice(1))).toThrow("has no samples");
   });
 });
 
-describe("rewriteRedocly", () => {
-  const cdn = "https://cdn.redocly.com/redoc/v3.2.0/bundles/redoc.standalone.js";
-  const built = (version = "3.2.0", options = `{"skipBundle":true,"disableTelemetry":false}`): string =>
-    page(
-      `<link rel="modulepreload" href="https://cdn.redocly.com/redoc/v${version}/bundles/redoc.standalone.js" integrity="sha384-x" crossorigin="anonymous">`,
-      `<div id="redoc"></div>
-      <script type="module">
-        import { hydrate } from "https://cdn.redocly.com/redoc/v${version}/bundles/redoc.standalone.js";
-        const __redoc_definition = {"openapi":"3.1.1","paths":{"/a":{"get":{"description":"a; b"}}}};
-        const __redoc_options = ${options};
-        hydrate(__redoc_definition, __redoc_options, document.getElementById('redoc'));
-      </script>`,
-    );
-  const urls = { redoc: "/assets/redoc.js", spec: "/assets/spec.json" };
+describe("a field's type", () => {
+  const schemas = { Address: { type: "object", properties: { street: { type: "string" } } }, Code: { type: "string", description: "A code." } };
 
-  it("loads Redoc and the spec from the site, with telemetry off", () => {
-    const html = rewriteRedocly(built(), "3.2.0", urls);
-    expect(html).not.toContain(cdn);
-    expect(html).not.toContain("modulepreload");
-    expect(html).not.toContain("__redoc_definition");
-    expect(html).toContain(`import { hydrate } from "/assets/redoc.js";`);
-    expect(html).toContain(`fetch("/assets/spec.json")`);
-    expect(html).toContain(`{"skipBundle":true,"disableTelemetry":true}`);
+  it("is the named object, or what a named value is", () => {
+    expect(typeOf({ $ref: "#/components/schemas/Address" }, schemas).type).toEqual({ typescript: "Address", javascript: "Address", python: "Address", curl: "object" });
+    expect(typeOf({ $ref: "#/components/schemas/Code" }, schemas)).toMatchObject({ type: { python: "str" }, description: "A code." });
   });
 
-  it("stops when the CLI built the page for another Redoc", () => {
-    expect(() => rewriteRedocly(built("3.3.0"), "3.2.0", urls)).toThrow("pin the npm package redoc");
+  it("can be null, in each language's words", () => {
+    const t = typeOf({ anyOf: [{ $ref: "#/components/schemas/Address" }, { type: "null" }] }, schemas).type;
+    expect(t).toEqual({ typescript: "Address | null", javascript: "Address | null", python: "Address | None", curl: "object or null" });
+    expect(typeOf({ type: ["integer", "null"] }, schemas).type.python).toBe("int | None");
   });
 
-  it("stops at options it doesn't know", () => {
-    expect(() => rewriteRedocly(built("3.2.0", `{"skipBundle":true,"trackingId":"x"}`), "3.2.0", urls)).toThrow("trackingId");
+  it("is a UUID in Python where the string is one, and a list of its items", () => {
+    expect(typeOf({ type: "string", format: "uuid" }, schemas).type.python).toBe("UUID");
+    expect(typeOf({ type: "array", items: { $ref: "#/components/schemas/Address" } }, schemas).type).toEqual({
+      typescript: "Address[]",
+      javascript: "Address[]",
+      python: "list[Address]",
+      curl: "array of object",
+    });
+  });
+});
+
+describe("the guides' code blocks", () => {
+  it("show for the languages they name", () => {
+    expect(fence("typescript")).toEqual({ grammar: "typescript", languages: ["typescript"] });
+    expect(fence("curl")).toEqual({ grammar: "bash", languages: ["curl"] });
+    expect(fence("sh typescript javascript")).toEqual({ grammar: "bash", languages: ["typescript", "javascript"] });
+    expect(fence("json")).toEqual({ grammar: "json", languages: [] });
   });
 
-  it("stops when the script has another shape", () => {
-    expect(() => rewriteRedocly(built().replace("hydrate(__redoc_definition", "init(__redoc_definition"), "3.2.0", urls)).toThrow("doesn't start Redoc");
+  it("stop at a language the site doesn't know", () => {
+    expect(() => fence("ruby")).toThrow("name one of");
+    expect(() => fence("sh rust")).toThrow("rust isn't one of");
+  });
+
+  it("are read back out of the guides, for the release to check", () => {
+    const code = guideCode(join(import.meta.dirname, "..", "pages", "guides"));
+    expect(code.map((c) => c.file)).toContain("guide_sign_in_1.ts");
+    expect(code.map((c) => c.file)).toContain("guide_errors_1.py");
+    expect(code.every((c) => ["typescript", "javascript", "python"].includes(c.language))).toBe(true);
+  });
+
+  it("name no team's resource: the guides are the SDK's own", () => {
+    const guides = join(import.meta.dirname, "..", "pages", "guides");
+    const text = readdirSync(guides, { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => readFileSync(join(guides, f), "utf8"))
+      .join("\n");
+    expect(text).not.toMatch(/\bapi\.(?!sagamento\.com)[a-z]+\./);
   });
 });
 
@@ -156,48 +183,6 @@ describe("plan", () => {
 describe("compareVersions", () => {
   it("orders by number, not text", () => {
     expect(["0.10.0", "0.2.0", "1.0.0", "0.9.1"].sort(compareVersions)).toEqual(["0.2.0", "0.9.1", "0.10.0", "1.0.0"]);
-  });
-});
-
-describe("patchRedoc", () => {
-  const font = Buffer.from("wOFF font").toString("base64");
-  const bundle =
-    "a();function l2({full:e=!1}){let[t,n]=(0,z.useState)(!1);return t?(0,B.jsx)(`img`,{alt:`redocly logo`,onError:()=>n(!1)," +
-    "src:e?`https://cdn.redoc.ly/redoc/logo-mini-full.svg`:`https://cdn.redoc.ly/redoc/logo-mini.svg`}):null}b();" +
-    "function RFe(){let e=globalThis;try{return e._factory??=Function(LFe),!0}catch{return!1}}" +
-    `const css=\`@font-face{src:url('data:application/font-woff;base64,${font}') format('woff');}\`;`;
-
-  it("removes the logo and the worker test, and serves the font from the site", () => {
-    const fonts: Buffer[] = [];
-    const patched = patchRedoc(bundle, (body) => {
-      fonts.push(body);
-      return "/assets/font.woff";
-    });
-    expect(patched).toContain("function l2(){return null}b();");
-    expect(patched).toContain("try{return!1}catch");
-    expect(patched).toContain("url(/assets/font.woff) format('woff')");
-    expect(patched).not.toMatch(/cdn\.redoc\.ly|Function\(|data:/);
-    expect(fonts.map(String)).toEqual(["wOFF font"]);
-  });
-
-  it("stops when a patch no longer matches", () => {
-    expect(() => patchRedoc(bundle.replace("_factory", "_worker"), () => "x")).toThrow("worker test");
-    expect(() => patchRedoc(bundle.replace("{full:e=!1}", "{full:t=!1}"), () => "x")).toThrow("logo");
-  });
-});
-
-describe("typedocFilters", () => {
-  const main = Buffer.from('var be=document.head.appendChild(document.createElement("style"));be.dataset.for="filters";');
-
-  it("gives TypeDoc's filters a constructed stylesheet", () => {
-    const patched = String(typedocFilters("assets/main.js", main));
-    expect(patched).toContain("new CSSStyleSheet");
-    expect(patched).not.toContain('createElement("style")');
-  });
-
-  it("leaves other files alone, and stops when TypeDoc changes", () => {
-    expect(typedocFilters("assets/search.js", main)).toBe(main);
-    expect(() => typedocFilters("assets/main.js", Buffer.from("var be=1;"))).toThrow("0 times");
   });
 });
 
@@ -263,9 +248,3 @@ describe("withFont", () => {
   });
 });
 
-describe("typedocHighlight", () => {
-  it("stops when TypeDoc colours code blocks in its own theme", () => {
-    expect(() => typedocHighlight("assets/highlight.css", Buffer.from(":root { --light-hl-0: #795E26; }"))).toThrow("code roles");
-    expect(String(typedocHighlight("assets/highlight.css", Buffer.from(":root { --light-code-background: #FFF; }")))).toContain("code-background");
-  });
-});

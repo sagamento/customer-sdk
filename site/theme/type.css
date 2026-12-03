@@ -1,7 +1,5 @@
-/* The site's typography on plain elements, from tokens.css: our own pages
-   and every generated reference load it, so text, headings, links and code
-   look the same everywhere. Each tool's own file (typedoc.css, pdoc.css,
-   redoc.css) then reaches its own selectors with the same values. */
+/* The site's typography on plain elements, from tokens.css: every page
+   loads it, so text, headings, links and code look the same everywhere. */
 
 body {
   margin: 0;

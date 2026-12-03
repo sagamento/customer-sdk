@@ -11,6 +11,7 @@
 //   build/commits.txt                  commit subjects since the last release
 //   build/specs.json                   the live specs this run built from
 //   build/samples.json                 every operation's samples (scripts/samples.sh)
+//   site/pages/guides/                 the guides, whose code is checked with the release
 // Writes build/release.json and build/notes.md, and prints the version, or
 // nothing when nothing changed.
 
@@ -36,7 +37,7 @@ export interface ReleaseRecord {
 export async function decide(root: string, commit: string): Promise<ReleaseRecord | undefined> {
   const build = join(root, "build");
   const read = (path: string) => readFile(join(build, path), "utf8");
-  const content = await contentHash([join(root, "typescript/dist"), join(root, "python/src/sagamento"), join(build, "samples.json")], root);
+  const content = await contentHash([join(root, "typescript/dist"), join(root, "python/src/sagamento"), join(build, "samples.json"), join(root, "site/pages/guides")], root);
   const specs = JSON.parse(await read("specs.json")) as ReleaseRecord["specs"];
 
   if (!existsSync(join(build, "previous/release.json"))) {

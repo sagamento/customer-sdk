@@ -1,0 +1,16 @@
+{#- One method's call and answer, from the reference (src/reference.ts): set
+    `method` first. The samples are checked with the release. #}
+<div class="guide-sample">
+<section class="panel">
+  <header><span class="panel-title">{{ method.method }} {{ method.path }}</span><span><a href="{{ site.base }}reference/#{{ method.id }}">{{ method.title }}</a></span></header>
+{%- for language in site.languages %}
+  <pre data-for="{{ language.id }}"><code>{{ method.samples[language.id] | safe }}</code></pre>
+{%- endfor %}
+</section>
+{%- if method.response %}
+<section class="panel">
+  <header><span class="panel-title">Response</span><span>{{ method.response.status }}</span></header>
+  <pre><code>{{ method.response.html | safe }}</code></pre>
+</section>
+{%- endif %}
+</div>

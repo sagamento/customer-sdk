@@ -1,0 +1,26 @@
+    <nav class="menu" aria-label="Reference and guides">
+      <p class="menu-release">
+        {%- if site.latest %}
+        sagamento {{ site.version }}, the latest. <a href="/releases/{{ site.version }}{{ page.url }}">Permanent address</a>
+        {%- else %}
+        sagamento {{ site.version }}. This page never changes. <a href="{{ page.url }}">The latest</a>
+        {%- endif %}
+      </p>
+      <h2>Getting started</h2>
+      <ul>
+{%- for guide in collections.guides %}
+        <li><a href="{{ site.base }}{{ guide.url | replace('/', '', 1) }}"{% if guide.url == page.url %} aria-current="page"{% endif %}>{{ guide.data.menu }}</a></li>
+{%- endfor %}
+      </ul>
+{%- for section in reference.sections %}
+      <h2>{{ section.title }}</h2>
+      <ul>
+{%- for object in section.objects %}
+        <li><a href="{{ site.base }}reference/#{{ object.id }}">{{ object.title }}</a></li>
+{%- endfor %}
+{%- for method in section.methods %}
+        <li><a href="{{ site.base }}reference/#{{ method.id }}">{{ method.title }}</a></li>
+{%- endfor %}
+      </ul>
+{%- endfor %}
+    </nav>

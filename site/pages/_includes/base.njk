@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {#- Not for search engines or AI crawlers yet: CloudFront sends X-Robots-Tag
+      on every response. #}
+  <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+  <title>{{ title }}</title>
+  {%- if description %}
+  <meta name="description" content="{{ description }}">
+  {%- endif %}
+  <link rel="icon" href="{{ site.favicon }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ site.tokens }}">
+  <link rel="stylesheet" href="{{ site.type }}">
+  <link rel="stylesheet" href="{{ site.css }}">
+  {#- Sets the reader's language before the page is drawn (api-0006 D3). #}
+  <script src="{{ site.language }}"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="wordmark" href="{{ site.base }}">Sagamento <span>developers</span></a>
+    <nav aria-label="Site">
+      <a href="{{ site.base }}reference/"{% if page.url.startsWith("/reference/") %} aria-current="page"{% endif %}>Reference</a>
+      <a href="{{ site.base }}guides/install/"{% if page.url.startsWith("/guides/") %} aria-current="page"{% endif %}>Guides</a>
+      <a href="/releases/"{% if page.url == "/releases/" %} aria-current="page"{% endif %}>Releases</a>
+    </nav>
+{%- if languages %}
+    <div class="languages" role="group" aria-label="Language">
+{%- for language in site.languages %}
+      <button type="button" data-choose="{{ language.id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ language.name }}</button>
+{%- endfor %}
+    </div>
+{%- endif %}
+  </header>
+{{ content | safe }}
+</body>
+</html>
