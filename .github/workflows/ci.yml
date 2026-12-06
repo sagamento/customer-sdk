@@ -239,7 +239,7 @@ jobs:
                 --arg ref "$GITHUB_REF" --arg workflow "${GITHUB_WORKFLOW_REF}" \
                 --arg run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}" '{
             buildDefinition: {
-              buildType: "https://github.com/sagamento/platform-sdk/blob/main/trigger/scripts/build.mjs",
+              buildType: ($repo + "/blob/main/trigger/scripts/build.mjs"),
               externalParameters: {workflow: $workflow, ref: $ref},
               resolvedDependencies: [{uri: ("git+" + $repo + "@" + $ref), digest: {gitCommit: $sha}}]
             },

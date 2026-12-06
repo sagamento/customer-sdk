@@ -6,7 +6,7 @@
 //
 // release.yml's record job runs it under the release role, which the KMS
 // key's policy lets sign, to create the GitHub release v<version> and its
-// tag: platform-sdk's tag rule lets admins and this App create v* tags,
+// tag: this repository's tag rule lets admins and this App create v* tags,
 // and not GitHub Actions' own token. The job masks the token before
 // anything else can print it.
 

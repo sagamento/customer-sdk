@@ -56,15 +56,15 @@ function fakeGitHub(dispatchStatus = 204): { fetch: Fetch; calls: Call[] } {
   return { fetch: fetchFn, calls };
 }
 
-test("it starts release.yml on main, with a token that may only start workflows in platform-sdk", async () => {
+test("it starts release.yml on main, with a token that may only start workflows in customer-sdk", async () => {
   const github = fakeGitHub();
   await start(app, sign, github.fetch, 1_800_000_000);
 
   const [tokenCall, dispatchCall] = github.calls;
   assert.equal(tokenCall.url, "https://api.github.com/app/installations/7/access_tokens");
-  assert.deepEqual(JSON.parse(String(tokenCall.init.body)), { repositories: ["platform-sdk"], permissions: { actions: "write" } });
+  assert.deepEqual(JSON.parse(String(tokenCall.init.body)), { repositories: ["customer-sdk"], permissions: { actions: "write" } });
 
-  assert.equal(dispatchCall.url, "https://api.github.com/repos/sagamento/platform-sdk/actions/workflows/release.yml/dispatches");
+  assert.equal(dispatchCall.url, "https://api.github.com/repos/sagamento/customer-sdk/actions/workflows/release.yml/dispatches");
   assert.equal(dispatchCall.init.method, "POST");
   assert.equal((dispatchCall.init.headers as Record<string, string>).Authorization, "Bearer ghs_test");
   assert.deepEqual(JSON.parse(String(dispatchCall.init.body)), { ref: "main" });

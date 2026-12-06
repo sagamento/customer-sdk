@@ -1,9 +1,13 @@
 {
-  "name": "platform-sdk",
+  "name": "customer-sdk",
   "private": true,
   "description": "The Sagamento SDKs and developer site, assembled from every live API spec (platform ADR 0089).",
   "type": "module",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sagamento/customer-sdk.git"
+  },
   "engines": { "node": ">=24" },
   "workspaces": ["pipeline", "typescript", "trigger", "site"]
 }

@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sagamento/platform-sdk.git",
+    "url": "https://github.com/sagamento/customer-sdk.git",
     "directory": "typescript"
   },
   "homepage": "https://developer.sagamento.com/sdk/typescript",

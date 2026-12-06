@@ -24,7 +24,7 @@
 import { installationToken, type AppIdentity, type Fetch, type Signer } from "./github-app.ts";
 
 export const org = "sagamento";
-export const repository = "platform-sdk";
+export const repository = "customer-sdk";
 export const workflow = "release.yml";
 
 // The part of EventBridge's "Parameter Store Change" event the trigger

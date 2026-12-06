@@ -1,4 +1,4 @@
-# platform-sdk
+# customer-sdk
 
 The Sagamento SDKs for TypeScript and Python, the pipeline that builds them
 from every live API spec, and developer.sagamento.com. Public, under the
