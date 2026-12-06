@@ -13,7 +13,7 @@ dependencies = ["httpx2>=2.16,<3", "attrs>=24", "anyio>=4"]
 
 [project.urls]
 Documentation = "https://developer.sagamento.com/sdk/python"
-Source = "https://github.com/sagamento/platform-sdk"
+Source = "https://github.com/sagamento/customer-sdk"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sagamento"]

@@ -30,6 +30,8 @@ import type { Document } from "../../pipeline/src/merge.ts";
 import { LANGUAGE_NAMES, LANGUAGES, reference, type Sample } from "./reference.ts";
 
 const SITE = dirname(dirname(fileURLToPath(import.meta.url)));
+/** The repository's address on GitHub, from the root package.json's repository field. */
+const SOURCE = (JSON.parse(readFileSync(join(SITE, "..", "package.json"), "utf8")) as { repository: { url: string } }).repository.url.replace(/\.git$/, "");
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 export interface Release {
@@ -90,6 +92,7 @@ export async function build(o: { spec: string; samples: string; version: string;
       config(config) {
         config.addGlobalData("site", {
           ...urls,
+          source: SOURCE,
           version: o.version,
           base: tree.base,
           latest: tree.latest,

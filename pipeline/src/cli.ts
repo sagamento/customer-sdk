@@ -1,4 +1,4 @@
-// platform-sdk's pipeline, one step per command:
+// This repository's pipeline, one step per command:
 //
 //   assemble [--from <dir>]   every live spec → build/openapi.json, build/specs.json
 //                             (--from reads *.yaml in a folder, as if each were a pointer's document)

@@ -17,7 +17,7 @@ permalink: /releases/
         <tr>
           <td><a href="/releases/{{ release.version }}/">{{ release.version }}</a>{% if loop.first %} (latest){% endif %}</td>
           <td>{{ release.published }}</td>
-          <td><a href="https://github.com/sagamento/platform-sdk/releases/tag/v{{ release.version }}">What changed</a></td>
+          <td><a href="{{ site.source }}/releases/tag/v{{ release.version }}">What changed</a></td>
         </tr>
 {%- endfor %}
       </tbody>
