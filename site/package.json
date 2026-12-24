@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@11ty/eleventy": "3.1.8",
+    "@11ty/eleventy": "3.2.0",
     "@aws-sdk/client-cloudfront": "3.1180.0",
     "@aws-sdk/client-s3": "3.1180.0",
     "@fontsource-variable/source-code-pro": "5.3.1",
